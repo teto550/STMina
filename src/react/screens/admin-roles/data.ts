@@ -9,14 +9,19 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** roles + servants list + accounts (about 70 reads for the whole school; read again only when the screen is opened). */
 export async function loadAdminData(): Promise<AdminData> {
-  const [roles, people, accounts] = await Promise.all([getDocs(collection(db, 'roles')), getDocs(collection(db, 'deacons')), getDocs(collection(db, 'users'))]);
+  const [roles, people, accounts, emails] = await Promise.all([
+    getDocs(collection(db, 'roles')), getDocs(collection(db, 'deacons')), getDocs(collection(db, 'users')), getDocs(collection(db, 'deacon_emails')),
+  ]);
+  // the email of a person lives in `deacon_emails` (same id); an old document may still carry it on `deacons` until the move script runs
+  const emailOf = new Map(emails.docs.map((d) => [d.id, str(d.data().email)]));
   countReads('admin/roles', Math.max(roles.size, 1));
+  countReads('admin/deacon_emails', Math.max(emails.size, 1));
   countReads('admin/deacons', Math.max(people.size, 1));
   countReads('admin/users', Math.max(accounts.size, 1));
   return {
     roles: roles.docs.map((d) => ({ id: d.id, name: str(d.data().name), admin: d.data().admin === true, cells: (d.data().cells ?? []) as Cell[], servants: ((d.data().servants ?? []) as string[]).filter((g): g is Gender => g === 'male' || g === 'female') }) satisfies AdminRole).sort((a, b) => a.name.localeCompare(b.name, 'ar')),
     people: people.docs
-      .map((d): AdminPerson => ({ id: d.id, name: str(d.data().name), gender: (d.data().gender === 'female' ? 'female' : 'male') as Gender, roleIds: (d.data().roleIds ?? []) as string[], email: str(d.data().email) || undefined }))
+      .map((d): AdminPerson => ({ id: d.id, name: str(d.data().name), gender: (d.data().gender === 'female' ? 'female' : 'male') as Gender, roleIds: (d.data().roleIds ?? []) as string[], email: emailOf.get(d.id) || str(d.data().email) || undefined }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ar')),
     accounts: accounts.docs.map((d): AdminAccount => ({
       uid: d.id, name: str(d.data().name), email: str(d.data().email), role: str(d.data().role), deaconId: str(d.data().deaconId) || undefined, access: d.data().access,

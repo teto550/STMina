@@ -200,7 +200,10 @@ export function planAddAdmin(input: NewAdmin, data: AdminData): Plan {
   if (!adminRole) {
     ops.push({ col: 'roles', id: roleId, data: { name: 'أدمن', admin: true, cells: [], servants: [] }, merge: true });
   }
-  ops.push({ col: 'deacons', id: input.id, data: { name, gender: input.gender, section: sectionOfGender(input.gender), roleIds: [roleId], email }, merge: false });
+  ops.push({ col: 'deacons', id: input.id, data: { name, gender: input.gender, section: sectionOfGender(input.gender), roleIds: [roleId] }, merge: false });
+  if (email) {
+    ops.push({ col: 'deacon_emails', id: input.id, data: { email }, merge: false });
+  }
   const existing = data.accounts.filter((a) => a.email.trim().toLowerCase() === email);
   for (const a of existing) ops.push({ col: 'users', id: a.uid, data: { deaconId: input.id, access: accessFor([roleId], roles), role: 'admin' }, merge: true });
   return { ops, affectedPeople: 1, errors };
@@ -245,14 +248,12 @@ export function planAddPerson(input: NewPerson, data: AdminData): Plan {
   }
   const grade = legacyGradeOf(person.roleIds, data.roles);
   const record: Record<string, unknown> = { name, gender: input.gender, section: sectionOfGender(input.gender), roleIds: person.roleIds };
-  if (email) {
-    record.email = email;
-  }
   if (grade) {
     record.grade = grade;
   }
   const ops: WriteOp[] = [{ col: 'deacons', id: input.id, data: record, merge: false }];
   if (email) {
+    ops.push({ col: 'deacon_emails', id: input.id, data: { email }, merge: false });
     const access = accessFor(person.roleIds, data.roles);
     for (const a of data.accounts.filter((acc) => acc.email.trim().toLowerCase() === email)) {
       ops.push({ col: 'users', id: a.uid, data: { deaconId: input.id, access }, merge: true });

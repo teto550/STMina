@@ -37,7 +37,8 @@ export interface AdminData {
 }
 
 /** One document write of a batch; `merge` writes only the given fields. */
-export type Collection = 'roles' | 'deacons' | 'users' | 'students' | 'deaconAttendance' | 'parts_distribution';
+// `deacon_emails/{deaconId}` = { email }: the email of a person of the servants list, kept apart because `deacons` is public (registration)
+export type Collection = 'roles' | 'deacons' | 'deacon_emails' | 'users' | 'students' | 'deaconAttendance' | 'parts_distribution';
 export type WriteOp =
   | { col: Collection; id: string; data: Record<string, unknown>; merge: true }
   | { col: Collection; id: string; data: Record<string, unknown>; merge: false }

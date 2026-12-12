@@ -95,7 +95,9 @@ describe('planAddAdmin', () => {
     const plan = planAddAdmin({ id: 'p9', name: ' سارة  ', gender: 'female', email: 'new@x.com' }, d);
     expect(plan.errors).toEqual([]);
     expect(plan.ops[0]).toMatchObject({ col: 'roles', id: 'admin', data: { admin: true } });
-    expect(plan.ops).toContainEqual({ col: 'deacons', id: 'p9', data: { name: 'سارة', gender: 'female', section: 'girls', roleIds: ['admin'], email: 'new@x.com' }, merge: false });
+    expect(plan.ops).toContainEqual({ col: 'deacons', id: 'p9', data: { name: 'سارة', gender: 'female', section: 'girls', roleIds: ['admin'] }, merge: false });
+    // the email is kept apart (deacons is public for the registration form)
+    expect(plan.ops).toContainEqual({ col: 'deacon_emails', id: 'p9', data: { email: 'new@x.com' }, merge: false });
     expect(plan.ops.find((o) => o.col === 'users')).toMatchObject({ id: 'u9', data: { deaconId: 'p9', role: 'admin' } });
   });
   it('reuses the existing admin role and refuses a duplicate name', () => {
@@ -197,8 +199,10 @@ describe('planAddPerson (+ شخص جديد, not an admin)', () => {
     const d = withRoles();
     d.accounts.push({ uid: 'u9', name: 'كيرلس', email: 'Kero@X.com', role: 'deacon' });
     const plan = planAddPerson(person({ email: ' kero@x.com ', roleIds: ['m', 'b4'] }), d);
-    expect(plan.ops[0]).toMatchObject({ data: { email: 'kero@x.com' } });
-    expect(plan.ops[1]).toMatchObject({ col: 'users', id: 'u9', merge: true, data: { deaconId: 'n1', access: { admin: false, cells: ['male:4', 'male:5'], servants: ['male'] } } });
+    expect(plan.ops[0]).toMatchObject({ col: 'deacons' });
+    expect(plan.ops[0]).not.toHaveProperty('data.email');
+    expect(plan.ops[1]).toEqual({ col: 'deacon_emails', id: 'n1', data: { email: 'kero@x.com' }, merge: false });
+    expect(plan.ops[2]).toMatchObject({ col: 'users', id: 'u9', merge: true, data: { deaconId: 'n1', access: { admin: false, cells: ['male:4', 'male:5'], servants: ['male'] } } });
   });
 
   it('refuses: an empty or duplicate name, an admin role, and a class that does not fit the gender', () => {

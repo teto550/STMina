@@ -138,6 +138,15 @@ service cloud.firestore {
     // ===== deacons (قايمة أسماء الخدام المعتمدة — بتتقرا في فورم التسجيل قبل ما يعمل حساب) =====
     match /deacons/{docId} {
       allow read: if true;              // لازم عشان تظهر في قايمة "الاسم الكامل" وقت التسجيل
+      // 2026-12-12: the list is public, so it never holds an email any more: the email goes to deacon_emails (below)
+      allow create, update: if isAdmin() && !('email' in request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ===== deacon_emails/{deaconId} = { email } (2026-12-12): the email of a person of the servants list, used to link an account to its
+    // person when it is approved (src/core/access-link.ts) and by the roles screen. Approved accounts read (whoever approves a request), admins write.
+    match /deacon_emails/{deaconId} {
+      allow read: if isApproved();
       allow write: if isAdmin();
     }
 

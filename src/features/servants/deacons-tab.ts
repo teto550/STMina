@@ -102,6 +102,8 @@ window.deleteDeacon = async (name) => {
   if (!docId) { showToast('مش لاقي الخادم في القاعدة', 'error'); return; }
   try {
     await deleteDoc(doc(db, 'deacons', docId));
+    // the person's email (kept apart in deacon_emails, admin-only); nothing to do when there is none
+    if (state.currentUserRole === 'admin') await deleteDoc(doc(db, 'deacon_emails', docId)).catch((e) => console.warn('deacon email not removed:', e));
     // شيل حساب تسجيل الدخول بتاعه (users/{uid}) لو عنده واحد — ده بيقفل دخوله على
     // البرنامج تمامًا (البرنامج بيرفض أي حساب مالوش سجل في users)، وبيشيل إيميله
     // وبياناته من قاعدة البيانات. ملحوظة: حساب الـ Firebase Auth الخام (الإيميل/الباسورد)

@@ -72,3 +72,10 @@ to a signed-in-only place (access-link, admin roles) and a data migration.
 Publishing (2026-12-12): `.github/workflows/firestore-rules.yml` runs `npm run test:rules` on every change to the rules or their tests, and on
 main publishes the rules to Firebase when the `FIREBASE_SERVICE_ACCOUNT` repository secret is set (a service account key with only the
 "Firebase Rules Admin" role). It can also be started by hand from the Actions tab (Run workflow).
+
+## Servants' emails (2026-12-12)
+`deacons` stays readable without signing in, because the registration form lists the names before the account exists. So it no longer holds
+an email: the roles screen writes the email to `deacon_emails/{deaconId}` = { email } (read: approved accounts, who approve requests and link
+them by email in `core/access-link.ts`; write: admins), and the rules refuse a `deacons` create / update that carries `email`. Old documents
+are moved once with `tools/firestore/move-deacon-emails.cjs`; ORDER: publish the app, run the script, then publish the rules. Checked by
+`tools/rules-tests/deacon-emails.mjs`.

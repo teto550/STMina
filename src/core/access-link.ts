@@ -65,7 +65,16 @@ export async function findApprovalPatch(user: LinkUser): Promise<Record<string, 
     }
   }
   if (user.email) {
-    (await getDocs(query(collection(db, 'deacons'), where('email', '==', clean(user.email))))).docs.forEach(add);
+    const email = clean(user.email);
+    // the emails are kept in `deacon_emails/{deaconId}` (not readable without signing in); an old person may still carry it on `deacons`
+    const ids = (await getDocs(query(collection(db, 'deacon_emails'), where('email', '==', email)))).docs.map((d) => d.id);
+    for (const s of await Promise.all(ids.map((id) => getDoc(doc(db, 'deacons', id))))) {
+      if (s.exists()) {
+        add(s);
+        found.set(s.id, { ...found.get(s.id)!, email });
+      }
+    }
+    (await getDocs(query(collection(db, 'deacons'), where('email', '==', email)))).docs.forEach(add);
   }
   if (user.name) {
     (await getDocs(query(collection(db, 'deacons'), where('name', '==', user.name)))).docs.forEach(add);
