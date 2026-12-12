@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { deleteDoc, doc } from 'firebase/firestore';
+import { recordBackView, backOrElse } from '@/features/shell/back-nav';
 import { isDeaconOf } from '@/core/servants-index';
 import { state } from '@/core/state';
 import { DEACONS, DEACON_ADMIN_MAP, DEACON_DOC_IDS, applyActiveGradeDeacons, loadDeaconUsersMap } from '@/features/servants/deacons';
@@ -142,6 +143,12 @@ window.showDeaconDetailView = (d) => {
   if (pickerWrap) pickerWrap.style.display = 'none';
   if (detailHeader) detailHeader.style.display = 'flex';
   if (detailName) detailName.textContent = '🙏 ' + d;
+  recordBackView({ kind: 'tab', tab: 'deacons', grade: state.activeGrade || null, deacon: d }); // back returns to the list of servants
+};
+
+// the "رجوع" button on a servant's page: the same as the phone's back button (it goes back to the list)
+window.deaconDetailBack = () => {
+  backOrElse(() => window.backToDeaconList());
 };
 
 // يرجع من صفحة الخادم لقائمة كل الخدام تاني

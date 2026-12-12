@@ -10,6 +10,7 @@ import { filterRoles, sortRoles } from './logic';
 import { Segmented } from '@/react/components/ui/segmented';
 import { inputClass } from '@/react/components/ui/input';
 import type { ScreenProps } from '../registry';
+import { useBackLayer } from '@/react/hooks/useBackLayer';
 
 type Tab = 'roles' | 'people';
 
@@ -37,6 +38,7 @@ export default function AdminRoles({ close }: ScreenProps) {
   const [editing, setEditing] = useState<{ role: AdminRole | null } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [roleQuery, setRoleQuery] = useState('');
+  useBackLayer(editing !== null, () => setEditing(null)); // the phone's back button closes the role editor first
 
   const reload = useCallback(async () => {
     setFailed(false);

@@ -9,7 +9,8 @@ import { approveDeacon, loadPendingDeacons } from '@/features/servants/approvals
 import { setupPushBell } from '@/features/shell/push';
 import { auth } from '@/core/firebase';
 import { applyActiveGradeDeacons } from '@/features/servants/deacons';
-import { reloadOpenTab, applyNotesAvailability } from '@/features/shell/tabs';
+import { reloadOpenTab, applyNotesAvailability, openDeaconDetailName } from '@/features/shell/tabs';
+import { initBackNav, recordBackView, withoutBackEntry } from '@/features/shell/back-nav';
 import { canUseServantsTab, isClasslessManager, usesSplitHome } from '@/core/servants-access';
 import { AdminHomeView } from '@/react/screens/admin-home/view';
 import { ensureClassSettings, updateClassSettings } from '@/features/classes/class-settings';
@@ -230,8 +231,9 @@ window.switchActiveGrade = async (g) => {
   }
   const cameFromServants = state.servantsDirectoryOpen;
   if (g === state.activeGrade && !cameFromServants) return;
-  if (cameFromServants) showMainAppTabs();
+  if (cameFromServants) { withoutBackEntry(() => showMainAppTabs()); } // the class below is the one screen to record, not the old class's tab
   applyActiveGrade(g);
+  recordBackView({ kind: 'tab', tab: state.lastActiveMainTab || 'home', grade: g, deacon: null });
   await reloadOpenTab();
   showToast('السنة الدراسية النشطة: ' + g, 'success');
 };
@@ -258,11 +260,13 @@ function mountAdminHome(view) {
     canEditClasses: state.currentUserRole === 'admin',
     onSaveSettings: updateClassSettings,
     onOpenClass: openClassFromAdminHome,
-    onOpenServants: () => showServantsHome()
+    onOpenServants: () => showServantsHome(),
+    onViewChange: (v) => recordBackView({ kind: 'adminHome', view: v }) // الفصول <-> the two cards, inside the React screen
   });
 }
 
 export function showAdminHome(view) {
+  recordBackView({ kind: 'adminHome', view: view === AdminHomeView.Classes ? AdminHomeView.Classes : AdminHomeView.Home });
   state.adminHomeOpen = true;
   state.servantsDirectoryOpen = false;
   document.getElementById('main-tabs').style.display = 'none';
@@ -291,6 +295,7 @@ window.showAdminHome = showAdminHome;
 
 // the servants section opens on cards first (الحضور / الخدام / الأدوار), like Hdour; a card then opens that part of the servants section
 export function showServantsHome() {
+  recordBackView({ kind: 'servantsHome' });
   state.adminHomeOpen = true;
   state.servantsDirectoryOpen = false;
   document.getElementById('main-tabs').style.display = 'none';
@@ -326,6 +331,41 @@ function openClassFromAdminHome(g) {
   document.getElementById('main-tabs').style.display = '';
   window.switchTab('home', document.getElementById('tab-btn-home'));
 }
+
+// ===== the phone's back button =====
+// puts back the screen a back-button snapshot describes (src/core/back-nav.ts); whatever it opens is not recorded again
+function restoreBackView(snap) {
+  if (snap.kind === 'adminHome') {
+    showAdminHome(snap.view);
+    return;
+  }
+  if (snap.kind === 'servantsHome') {
+    showServantsHome();
+    return;
+  }
+  if (snap.kind === 'servantsDir') {
+    window.openServantsDirectory(snap.section || undefined);
+    return;
+  }
+  if (snap.kind !== 'tab' || isClasslessManager()) {
+    return;
+  }
+  if (snap.grade && snap.grade !== state.activeGrade && GRADES.includes(snap.grade) && (state.currentUserRole === 'admin' || canManageGrade(snap.grade))) {
+    applyActiveGrade(snap.grade);
+  }
+  state.servantsDirectoryOpen = false;
+  document.getElementById('servants-directory-modal').style.display = 'none';
+  hideAdminHome();
+  window.switchTab(snap.tab, document.getElementById('tab-btn-' + snap.tab));
+  if (snap.tab === 'deacons') {
+    if (snap.deacon) {
+      window.setDeacon(snap.deacon);
+    } else if (openDeaconDetailName()) {
+      window.backToDeaconList();
+    }
+  }
+}
+initBackNav(restoreBackView);
 
 // ===== INIT =====
 async function initApp() {

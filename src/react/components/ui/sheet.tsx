@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FC, type FocusEvent, type ReactNode } from 'react';
+import { useBackLayer } from '@/react/hooks/useBackLayer';
 
 type SheetProps = {
   title: string;
@@ -49,6 +50,7 @@ function showFocusedField(e: FocusEvent<HTMLElement>): void {
  */
 export const Sheet: FC<SheetProps> = ({ title, onClose, children, footer }) => {
   const area = useVisibleArea();
+  useBackLayer(true, onClose);
   const me = useRef({});
   useEffect(() => {
     const token = me.current;

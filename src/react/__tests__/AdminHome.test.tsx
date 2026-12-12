@@ -69,4 +69,13 @@ describe('AdminHome (the two cards: الفصول and الخدام)', () => {
     setup({ startView: AdminHomeView.Classes, grades: [] });
     expect(screen.getByText('مفيش فصول متاحة ليك')).toBeInTheDocument();
   });
+
+  it('tells the old code when the view changes (so the phone\'s back button can undo it)', async () => {
+    const onViewChange = vi.fn();
+    const { user } = setup({ onViewChange });
+    await user.click(screen.getByRole('button', { name: /الفصول/ }));
+    expect(onViewChange).toHaveBeenLastCalledWith(AdminHomeView.Classes);
+    await user.click(screen.getByRole('button', { name: 'رجوع' }));
+    expect(onViewChange).toHaveBeenLastCalledWith(AdminHomeView.Home);
+  });
 });

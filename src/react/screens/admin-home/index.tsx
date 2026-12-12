@@ -19,6 +19,8 @@ export type AdminHomeProps = ScreenProps & {
   onSaveSettings?: (settings: ClassSettings) => Promise<void>;
   onOpenClass: (grade: string) => void;
   onOpenServants: () => void;
+  /** called when the person moves between the two cards and the list of classes (so the phone's back button can undo it) */
+  onViewChange?: (view: AdminHomeView) => void;
 };
 
 /**
@@ -26,15 +28,19 @@ export type AdminHomeProps = ScreenProps & {
  * "الفصول" lists every class; picking one opens that class with its tabs (the plain app takes over from there).
  * It reads nothing from the backend, so it opens at once.
  */
-const AdminHome: FC<AdminHomeProps> = ({ grades, activeGrade, startView = AdminHomeView.Home, settings, canEditClasses, onSaveSettings, onOpenClass, onOpenServants }) => {
+const AdminHome: FC<AdminHomeProps> = ({ grades, activeGrade, startView = AdminHomeView.Home, settings, canEditClasses, onSaveSettings, onOpenClass, onOpenServants, onViewChange }) => {
   const [view, setView] = useState<AdminHomeView>(startView);
+  const changeView = (next: AdminHomeView) => {
+    setView(next);
+    onViewChange?.(next);
+  };
   return (
     <Switch>
       <Case condition={view === AdminHomeView.Classes}>
-        <ClassList grades={grades} activeGrade={activeGrade} settings={settings} canEdit={canEditClasses} onSave={onSaveSettings} onOpen={onOpenClass} onBack={() => setView(AdminHomeView.Home)} />
+        <ClassList grades={grades} activeGrade={activeGrade} settings={settings} canEdit={canEditClasses} onSave={onSaveSettings} onOpen={onOpenClass} onBack={() => changeView(AdminHomeView.Home)} />
       </Case>
       <Default>
-        <HomeCards onOpenClasses={() => setView(AdminHomeView.Classes)} onOpenServants={onOpenServants} />
+        <HomeCards onOpenClasses={() => changeView(AdminHomeView.Classes)} onOpenServants={onOpenServants} />
       </Default>
     </Switch>
   );

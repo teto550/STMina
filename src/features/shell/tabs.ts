@@ -13,6 +13,7 @@ import { TAB_NAMES } from '@/core/tab-names';
 import { usesSplitHome } from '@/core/servants-access';
 import { hasSpiritualNotes } from '@/core/notes-access';
 import { ensureClassSettings } from '@/features/classes/class-settings';
+import { recordBackView } from '@/features/shell/back-nav';
 import { ensureStudents, ensureDeacons, ensureDeaconAttendance, ensureAttendance, ensureTodayListener, refreshAllData } from '@/core/data';
 
 // ===== TABS =====
@@ -80,10 +81,18 @@ export async function reloadOpenTab() {
   if (tab && tab !== 'home') await loadTabData(tab);
 }
 
+// the deacon whose page is open inside the الخدام tab of a class (a manager tapped a name), or null while the list shows
+export function openDeaconDetailName() {
+  const header = document.getElementById('deacon-detail-header');
+  return header && header.style.display === 'flex' ? (state.currentDeacon || null) : null;
+}
+
 window.openTab = (tab) => window.switchTab(tab, document.getElementById('tab-btn-' + tab));
 
 window.switchTab = (tab, btn) => {
   state.lastActiveMainTab = tab;
+  // the phone's back button returns to the screen before this one (see src/core/back-nav.ts)
+  recordBackView({ kind: 'tab', tab, grade: state.activeGrade || null, deacon: tab === 'deacons' ? openDeaconDetailName() : null });
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   applyNotesAvailability();

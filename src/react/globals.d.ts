@@ -6,6 +6,8 @@ declare const __APP_BUILD__: string;
 declare const __APP_BUILT_AT__: string;
 declare global {
   interface Window {
+    /** back-button layer for a sheet / sub-page: returns the function to call when the app closes it itself (see src/features/shell/back-nav.ts) */
+    pushBackLayer?: (close: () => void) => () => void;
     showToast?: (message: string, type?: 'info' | 'success' | 'error') => void;
   }
 }

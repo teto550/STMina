@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { recordBackView } from '@/features/shell/back-nav';
 import { avatarPlaceholder } from '@/features/students/photos';
 import { state } from '@/core/state';
 import { buildActiveGradeBar, showMainAppTabs, showServantsDirectorySection } from '@/features/shell/app-shell';
@@ -80,6 +81,7 @@ window.setDirFilterType = (type, btn) => {
 window.openServantsDirectory = async (section) => {
   const startTab = section === 'list' ? 'list' : 'att'; // the servants cards pick the tab; any other caller (chip, home tile) lands on الحضور
   if (!canUseServantsTab()) { showToast('تاب الخدام مش متاح لك', 'error'); return; }
+  recordBackView({ kind: 'servantsDir', section: section || null }); // the phone's back button returns to the screen before
   state.servantsDirectoryOpen = true;
   resetDeaconAttDay(); // التحضير بيبدأ على اليوم اللي اتفتحت فيه الخانة
   showServantsDirectorySection();

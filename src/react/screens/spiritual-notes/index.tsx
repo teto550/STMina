@@ -7,6 +7,7 @@ import { useNotePoints } from '@/react/hooks/useSpiritualNotes';
 import { KidFile, type KidRef } from './KidFile';
 import { PointsSettings } from './PointsSettings';
 import { filterKids } from './logic';
+import { useBackLayer } from '@/react/hooks/useBackLayer';
 
 export type SpiritualNotesProps = {
   /** the open class */
@@ -31,6 +32,7 @@ const SpiritualNotesScreen: FC<SpiritualNotesProps> = ({ grade, kids, canEdit, u
   const [settingPoints, setSettingPoints] = useState(false);
   const points = useNotePoints();
   const shown = useMemo(() => filterKids(kids, search), [kids, search]);
+  useBackLayer(open !== null, () => setOpen(null)); // the phone's back button closes the kid's file first
 
   if (open) {
     return <KidFile key={open.id} kid={open} canEdit={canEdit} by={user.name} onBack={() => setOpen(null)} />;
