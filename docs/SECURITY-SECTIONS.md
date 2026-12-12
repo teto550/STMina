@@ -56,3 +56,16 @@ Permanent (2026-10-20): a kid's ID (`students.kidId`) and password (`student_sec
 in the same batch (`existsAfter`), so "delete the password and write another" is impossible. The delete flow (`purgeStudents`) therefore deletes the
 file and the password in ONE batch. DEPLOY ORDER: publish the app first, then the rules (an old app deletes the password first and would be refused).
 The import screen (`import-creds.ts`) only looks at the open class and at the sheet rows of the same gender and year (`core/creds-scope.ts`).
+
+## Leads, moving oneself, deleting students (2026-12-12)
+Three holes closed in `firestore.rules`, checked by `tools/rules-tests/lead-and-students.mjs` (part of `npm run test:rules`):
+- A class lead used to be able to change any field of any account of their class except `role` and `isLead` (so `access`, `isPhaseLead`,
+  `phaseGrades`, the status of approved accounts). Now a lead may only approve or reject a PENDING request of their own class and section,
+  writing only `status` and `deaconId`, which is exactly what `approveJoinRequest` / `rejectJoinRequest` write for a non-admin.
+- A servant could change their own `grade` / `section` (no screen does it). A lead moving to another class became that class's lead. Now both
+  are admin-only.
+- Any approved account could delete any student of both sections. Now `delete` is for an admin, a servant whose class it is (`worksOnClass`),
+  or a phase lead whose `phaseGrades` hold the student's class. Reading students is unchanged (any approved account).
+No app change is needed and no data migration: deploy the rules alone (`firebase deploy --only firestore:rules`).
+Still open: `deacons` is readable without signing in (registration needs the names) and holds `email`; hiding the emails needs the email moved
+to a signed-in-only place (access-link, admin roles) and a data migration.
