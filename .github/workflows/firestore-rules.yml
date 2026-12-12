@@ -1,0 +1,58 @@
+# Firestore rules: run the rules tests (emulator, no real data) and, when they pass on main, publish the rules to Firebase.
+# Publishing needs ONE repository secret, FIREBASE_SERVICE_ACCOUNT: the JSON key of a service account that has only the
+# "Firebase Rules Admin" role (see docs/SECURITY-SECTIONS.md). Without the secret the tests still run and the publish step is skipped.
+name: Firestore rules
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - firestore.rules
+      - tools/rules-tests/**
+      - .github/workflows/firestore-rules.yml
+  pull_request:
+    paths:
+      - firestore.rules
+      - tools/rules-tests/**
+  workflow_dispatch:
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Rules tests (emulator)
+        run: npm run test:rules
+
+      - name: Check for the deploy key
+        id: key
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$KEY" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Rules not published::Add the FIREBASE_SERVICE_ACCOUNT secret to publish the rules from here."
+          fi
+      - name: Sign in to Google Cloud
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Publish the rules to Firebase
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
+        run: npx firebase deploy --only firestore:rules --project attends-39e5b --non-interactive

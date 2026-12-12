@@ -69,3 +69,6 @@ Three holes closed in `firestore.rules`, checked by `tools/rules-tests/lead-and-
 No app change is needed and no data migration: deploy the rules alone (`firebase deploy --only firestore:rules`).
 Still open: `deacons` is readable without signing in (registration needs the names) and holds `email`; hiding the emails needs the email moved
 to a signed-in-only place (access-link, admin roles) and a data migration.
+Publishing (2026-12-12): `.github/workflows/firestore-rules.yml` runs `npm run test:rules` on every change to the rules or their tests, and on
+main publishes the rules to Firebase when the `FIREBASE_SERVICE_ACCOUNT` repository secret is set (a service account key with only the
+"Firebase Rules Admin" role). It can also be started by hand from the Actions tab (Run workflow).
