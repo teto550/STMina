@@ -6,12 +6,16 @@ import { GRADES, GRADE_SEQUENCE } from '@/core/section';
 import { buildGradeFilters } from '@/features/shell/app-shell';
 import { renderTodayList, updateStats } from '@/features/attendance/attendance';
 import { logActivity } from '@/core/presence';
+import { attendanceTotal } from '@/core/attendance-history';
+import { saveAttendanceCarries } from '@/api/attendance-history';
 
 // شيل كل سجلات الحضور (كل التواريخ) الخاصة بمجموعة مخدومين معيّنين من فايرستور،
 // من غير ما نلمس attendanceCount المحفوظ في ملف كل واحد — فيفضل عدد مرات الحضور
 // مكتوب في ملفه حتى بعد ما تواريخ الحضور التفصيلية تتشال
+// Returns how many documents were deleted and, per student, the dates deleted (to keep the number as attendanceCarry).
 async function purgeAttendanceForStudents(studentIds) {
   let deletedCount = 0;
+  const datesOf = {};
   for (let i = 0; i < studentIds.length; i += 10) {
     const chunk = studentIds.slice(i, i + 10);
     const snap = await getDocs(query(collection(db, 'attendance'), where('studentId', 'in', chunk)));
@@ -22,13 +26,14 @@ async function purgeAttendanceForStudents(studentIds) {
       const data = d.data();
       batch.delete(doc(db, 'attendance', d.id));
       deletedCount++;
+      (datesOf[data.studentId] = datesOf[data.studentId] || []).push(data.date);
       opCount++;
       if (state.allAttendance[data.date]) delete state.allAttendance[data.date][data.studentId];
       if (opCount === 450) { await batch.commit(); batch = writeBatch(db); opCount = 0; }
     }
-    if (opCount > 0) await batch.commit();
+    if (opCount > 0) { await batch.commit(); }
   }
-  return deletedCount;
+  return { deletedCount, datesOf };
 }
 
 // ترقية كل المخدومين سنة دراسية كاملة (مثلاً من تالتة ابتدائي لرابعة ابتدائي) — أدمن بس
@@ -67,7 +72,9 @@ window.promoteGradeYear = async () => {
     // الحضور بتاعهم (attendanceCount) بيفضل محفوظ في ملفهم زي ما هو، بس التواريخ التفصيلية بتتشال
     // عشان كل سنة دراسية تبدأ حضورها من الصفر بعد الترقية (سنة تالتة غير رابعة غير خامسة غير سادسة)
     try {
-      const purged = await purgeAttendanceForStudents(affected.map(s => s.id));
+      const { deletedCount: purged, datesOf } = await purgeAttendanceForStudents(affected.map(s => s.id));
+      // the days are gone, the number stays: total so far -> attendanceCarry (and the count shown in the lists)
+      await saveAttendanceCarries(affected.map(s => ({ studentId: s.id, carry: attendanceTotal(s, (datesOf[s.id] || []).filter(Boolean)).total })));
       updateStats();
       renderTodayList();
       if (purged > 0) showToast(`🧹 اتشال ${purged} سجل حضور قديم من السنة اللي فاتت`, 'success');

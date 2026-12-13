@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { collection, updateDoc, doc, increment } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
+import { lowerStudentAttendanceCount } from '@/api/attendance-history';
 import { state } from '@/core/state';
 import { db } from '@/core/firebase';
 import { GRADES, inCurrentSection } from '@/core/section';
@@ -56,13 +57,16 @@ window.deleteDateAttendance = async (date, label) => {
   const { query: q3, where: w3, getDocs: gd3, deleteDoc: dd3, doc: docRef3 } =
     await import("firebase/firestore");
   const snap = await gd3(q3(collection(db,'attendance'), w3('date','==',date)));
+  const lowered = new Set(); // one day = -1 per kid, even when the kid had two documents that day
   for (const d of snap.docs) {
-    if (!inCurrentSection(d.data())) continue; // ماتمسحش حضور القسم التاني
+    if (!inCurrentSection(d.data())) { continue; } // ماتمسحش حضور القسم التاني
     const studentId = d.data().studentId;
     await dd3(docRef3(db,'attendance',d.id));
-    await updateDoc(doc(db,'students',studentId), { attendanceCount: increment(-1) }).catch(() => {});
+    if (lowered.has(studentId)) { continue; }
+    lowered.add(studentId);
+    await lowerStudentAttendanceCount(studentId).catch(() => {});
     const stu = state.allStudents.find(s => s.id === studentId);
-    if (stu) stu.attendanceCount = Math.max(0, (stu.attendanceCount || 1) - 1);
+    if (stu) { stu.attendanceCount = Math.max(0, (stu.attendanceCount || 1) - 1); }
   }
   delete state.allAttendance[date];
   if (date === todayKey()) state.todayAttendance = {};

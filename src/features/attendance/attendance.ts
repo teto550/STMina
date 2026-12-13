@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { getPreferences } from '@/api/preferences';
-import { collection, onSnapshot, query, where, addDoc, serverTimestamp, updateDoc, doc, increment } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { deaconNameOf } from '@/core/servants-index';
 import { state } from '@/core/state';
 import { getDocsTtl, countSnapshot } from '@/core/firestore-helpers';
@@ -13,6 +13,8 @@ import { avatarBox } from '@/features/students/photos';
 import { nameMatchesSearch } from '@/features/import-export/import-attendance';
 import { canTakeAttendanceOn, getClassSetting, DAY_NAMES } from '@/core/class-settings';
 import { badLabelsOf, hasBadData } from '@/core/bad-data';
+import { shownAttendanceCount } from '@/core/attendance-history';
+import { recordStudentAttendance, removeStudentAttendanceOn } from '@/api/attendance-history';
 
 // ===== SYNC ATTENDANCE COUNTS =====
 // ===== ATTENDANCE =====
@@ -81,8 +83,7 @@ export async function markPresent(studentId) {
   updateStats();
   renderTodayList();
 
-  addDoc(collection(db,'attendance'), { studentId, date: key, section: sectionTag(), timestamp: serverTimestamp() })
-    .then(() => updateDoc(doc(db,'students',studentId), { attendanceCount: increment(1) }))
+  recordStudentAttendance(studentId, key, sectionTag())
     .then(() => logActivity('سجّل حضور', stu?.name || studentId))
     .catch(e => console.warn('markPresent sync error (هيتحاول يتزامن تاني لما النت يرجع):', e));
 
@@ -94,21 +95,20 @@ export async function doRemoveAttendance(studentId) {
   const key = todayKey();
 
   // تحديث فوري للواجهة (optimistic)، من غير ما ننتظر رد السيرفر
-  if (student) student.attendanceCount = Math.max(0, (student.attendanceCount || 1) - 1);
+  const countBefore = student?.attendanceCount;
+  if (student) { student.attendanceCount = Math.max(0, (student.attendanceCount || 1) - 1); }
   delete state.todayAttendance[studentId];
   if (state.allAttendance[key]) delete state.allAttendance[key][studentId];
   updateStats();
   renderTodayList();
 
   // شيل السجل الفعلي من Firestore في الخلفية (هيتنفذ فورًا لو أونلاين،
-  // أو يتقيّد في طابور Firestore المحلي ويتنفذ لوحده لما النت يرجع)
+  // أو يتقيّد في طابور Firestore المحلي ويتنفذ لوحده لما النت يرجع).
+  // العداد بينقص واحد بس لو فعلاً اتشال حضور (قبل كده كان بينقص دايمًا، وده اللي خلّى عدد بعض المخدومين بالسالب)
   (async () => {
     try {
-      const { query: q2, where: w2, getDocs: gd2, deleteDoc, doc: docRef } =
-        await import("firebase/firestore");
-      const snap = await gd2(q2(collection(db,'attendance'), w2('studentId','==',studentId), w2('date','==',key)));
-      for (const d of snap.docs) await deleteDoc(docRef(db,'attendance',d.id));
-      await updateDoc(doc(db,'students',studentId), { attendanceCount: increment(-1) });
+      const removed = await removeStudentAttendanceOn(studentId, key);
+      if (!removed && student) { student.attendanceCount = countBefore; } // nothing was there: the count stays as it was
       logActivity('ألغى حضور', student?.name || studentId);
     } catch (e) {
       console.warn('doRemoveAttendance sync error (هيتحاول يتزامن تاني لما النت يرجع):', e);
@@ -137,7 +137,7 @@ export function renderTodayList() {
     const bdayStr = s.dob ? new Date(s.dob + 'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'long'}) : '';
     const subLine = isBirthdayFilter
       ? `${deaconNameOf(s) || 'بدون خادم'} <span style="font-size:10px;opacity:0.8">• 🎂 ${bdayStr || 'بدون تاريخ ميلاد'}</span>`
-      : `${deaconNameOf(s) || 'بدون خادم'} <span style="font-size:10px;opacity:0.8">• حضر ${s.attendanceCount || 0} مرة</span>`;
+      : `${deaconNameOf(s) || 'بدون خادم'} <span style="font-size:10px;opacity:0.8">• حضر ${shownAttendanceCount(s)} مرة</span>`;
     const bad = hasBadData(s);
     return `<div class="student-item ${present?'present':''}${bad ? ' bad-data' : ''}">
       ${avatarBox(s, 42)}

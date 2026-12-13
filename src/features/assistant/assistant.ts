@@ -5,6 +5,7 @@ import { updateDoc, doc } from 'firebase/firestore';
 import { state } from '@/core/state';
 import { bestVoiceMatch, normalizeArabicVoice, speakAr } from '@/features/assistant/voice';
 import { todayKey } from '@/core/utils';
+import { shownAttendanceCount } from '@/core/attendance-history';
 import { db } from '@/core/firebase';
 import { logActivity } from '@/core/presence';
 import { isDeaconPresentToday } from '@/features/servants/deacon-attendance';
@@ -162,7 +163,7 @@ function buildAssistantDataSummary() {
     الاسم: s.name,
     الصف: s.grade || '',
     الخادم: deaconNameOf(s) || 'بدون خادم',
-    عدد_مرات_الحضور: s.attendanceCount || 0,
+    عدد_مرات_الحضور: shownAttendanceCount(s),
     اتفتقد_الشهر_ده: isVisitedThisMonth(s),
     حضر_اليوم: !!state.todayAttendance[s.id]
   }));

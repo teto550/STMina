@@ -1,10 +1,13 @@
 // @ts-nocheck
-import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { deaconNameOf } from '@/core/servants-index';
 import { state } from '@/core/state';
 import { credsEsc } from '@/features/import-export/import-creds';
-import { getDocFast, getDocsTtl } from '@/core/firestore-helpers';
-import { inCurrentSection } from '@/core/section';
+import { getDocFast } from '@/core/firestore-helpers';
+import { todayKey } from '@/core/utils';
+import { attendanceDayLabel, lastAttendancePhrase, shownAttendanceCount, weeksAgo } from '@/core/attendance-history';
+import { loadAttendanceTotal } from '@/features/students/attendance-total';
+import { renderTodayList } from '@/features/attendance/attendance';
 import { db } from '@/core/firebase';
 import { avatarPlaceholder } from '@/features/students/photos';
 import { logActivity } from '@/core/presence';
@@ -34,39 +37,25 @@ window.openProfile = (id) => {
   ` : '';
 
   // Attendance of THIS student only: one small query, instead of loading the whole attendance history for a profile.
-  document.getElementById('prof-count').textContent = s.attendanceCount || 0;
+  // The total comes from the real attendance days (+ what a year promotion kept without its days), not from the stored counter.
+  document.getElementById('prof-count').textContent = String(shownAttendanceCount(s));
   document.getElementById('prof-last').textContent = '…';
   const datesCont = document.getElementById('prof-attend-dates');
-  datesCont.innerHTML = '<div style="color:var(--text-dim);font-size:13px">جاري التحميل…</div>';
+  const summary = document.getElementById('prof-att-summary');
+  setProfAttendOpen(false);
+  summary.innerHTML = '<span class="prof-att-dim">جاري التحميل…</span>';
+  datesCont.innerHTML = '';
   const profToken = window.__profToken = (window.__profToken || 0) + 1;
-  getDocsTtl(query(collection(db, 'attendance'), where('studentId', '==', id)), 'attendance-student:' + id)
-    .then(snap => snap.docs.map(d => d.data()).filter(inCurrentSection).map(d => d.date).sort().reverse()) // الأحدث أولاً
-    .catch(() => [])
-    .then(attendDates => {
-      if (profToken !== window.__profToken) return; // another profile was opened meanwhile
-      const lastDate = attendDates[0] || null;
-      document.getElementById('prof-count').textContent = Math.max(s.attendanceCount || 0, attendDates.length);
-      if (lastDate) {
-        const p = lastDate.split('-');
-        document.getElementById('prof-last').textContent = `${p[2]}/${p[1]}/${p[0]}`;
-      } else if (s.attendanceCount) {
-        // حضر قبل كده بس التواريخ التفصيلية اتشالت (بعد ترقية سنة) — العدد لسه محفوظ في ملفه
-        document.getElementById('prof-last').textContent = 'قبل الترقية الأخيرة';
-      } else {
-        document.getElementById('prof-last').textContent = 'لم يحضر بعد';
-      }
-      if (attendDates.length) {
-        datesCont.innerHTML = attendDates.map(d => {
-          const dd = new Date(d + 'T00:00:00');
-          const label = dd.toLocaleDateString('ar-EG', { day:'numeric', month:'short', year:'numeric' });
-          return `<span style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);color:var(--success);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;white-space:nowrap">✅ ${label}</span>`;
-        }).join('');
-      } else if (s.attendanceCount) {
-        datesCont.innerHTML = `<div style="color:var(--text-dim);font-size:13px">✅ حضر ${s.attendanceCount} مرة قبل كده — التواريخ التفصيلية اتشالت بعد آخر ترقية سنة، بس العدد محفوظ</div>`;
-      } else {
-        datesCont.innerHTML = '<div style="color:var(--text-dim);font-size:13px">لم يحضر بعد</div>';
-      }
-    });
+  loadAttendanceTotal(s).then(t => {
+    if (profToken !== window.__profToken) { return; } // another profile was opened meanwhile
+    if (!t) {
+      summary.innerHTML = '<span class="prof-att-dim">مش قادر أجيب أيام الحضور دلوقتي</span>';
+      document.getElementById('prof-last').textContent = '—';
+      return;
+    }
+    renderProfAttendance(t);
+    if (t.needsFix) { window.renderStudentsList?.(); renderTodayList(); } // the corrected count shows in the lists too
+  });
 
   // Details rows
   const phones = [
@@ -146,6 +135,48 @@ window.openProfile = (id) => {
   document.body.style.overflow = 'hidden';
   if (showPw) loadStudentPassword(id);
 };
+
+const escHtml = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// the arrow that opens / closes the list of attendance days
+function setProfAttendOpen(open) {
+  const btn = document.getElementById('prof-att-toggle');
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('open', open);
+  document.getElementById('prof-attend-dates').style.display = open ? 'flex' : 'none';
+}
+window.toggleProfAttendDates = () => {
+  setProfAttendOpen(document.getElementById('prof-att-toggle').getAttribute('aria-expanded') !== 'true');
+};
+
+function renderProfAttendance(t) {
+  const today = todayKey();
+  const last = t.dates[0] || null;
+  document.getElementById('prof-count').textContent = String(t.total);
+  document.getElementById('prof-att-total').textContent = t.total ? `(${t.total})` : '';
+  const summary = document.getElementById('prof-att-summary');
+  if (last) {
+    const p = last.split('-');
+    document.getElementById('prof-last').textContent = `${p[2]}/${p[1]}/${p[0]}`;
+    const n = weeksAgo(last, today);
+    const tone = n <= 1 ? 'good' : n <= 3 ? 'warn' : 'bad';
+    summary.innerHTML = `<span class="prof-att-day">آخر حضور: ${escHtml(attendanceDayLabel(last, { withYear: last.slice(0, 4) !== today.slice(0, 4) }))}</span>`
+      + `<span class="prof-att-ago ${tone}">${escHtml(lastAttendancePhrase(last, today))}</span>`;
+  } else if (t.carry) {
+    // حضر قبل كده بس التواريخ التفصيلية اتشالت (بعد ترقية سنة) — العدد لسه محفوظ في ملفه
+    document.getElementById('prof-last').textContent = 'قبل الترقية الأخيرة';
+    summary.innerHTML = '<span class="prof-att-dim">آخر حضور قبل الترقية الأخيرة</span>';
+  } else {
+    document.getElementById('prof-last').textContent = 'لم يحضر بعد';
+    summary.innerHTML = '<span class="prof-att-dim">لم يحضر بعد</span>';
+  }
+  const chips = t.dates.map(d => `<span class="prof-att-chip">✅ ${escHtml(attendanceDayLabel(d, { withYear: true }))}</span>`);
+  if (t.carry) {
+    chips.push(`<div class="prof-att-dim" style="width:100%">${t.dates.length ? '+ ' : '✅ '}حضر ${t.carry} مرة قبل آخر ترقية سنة (التواريخ دي اتشالت، بس العدد محفوظ)</div>`);
+  }
+  document.getElementById('prof-attend-dates').innerHTML = chips.join('')
+    || '<div class="prof-att-dim">لم يحضر بعد</div>';
+}
 
 window.closeProfile = () => {
   document.getElementById('profile-modal').style.display = 'none';

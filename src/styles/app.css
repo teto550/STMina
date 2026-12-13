@@ -230,6 +230,20 @@
 
   .phone-link { font-size:14px; font-weight:600; color:var(--text); text-decoration:none; display:block; }
   .phone-link:hover { color:var(--accent); }
+  /* student file: the arrow that opens the attendance days, with the last attendance next to it */
+  .prof-att-toggle { width:100%; display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; background:var(--surface2, rgba(255,255,255,0.04)); border:1px solid var(--border); border-radius:12px; padding:10px 12px; color:var(--text); font:inherit; text-align:start; cursor:pointer; }
+  .prof-att-arrow { display:inline-block; font-size:14px; color:var(--accent); transform:rotate(90deg); transition:transform .15s; }
+  .prof-att-toggle.open .prof-att-arrow { transform:none; }
+  .prof-att-title { font-size:14px; font-weight:800; }
+  #prof-att-total { color:var(--success); }
+  .prof-att-summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-inline-start:auto; font-size:12px; }
+  .prof-att-day { font-weight:700; }
+  .prof-att-ago { font-weight:800; border-radius:8px; padding:2px 8px; }
+  .prof-att-ago.good { color:var(--success); background:rgba(46,204,113,0.12); }
+  .prof-att-ago.warn { color:var(--warning); background:rgba(243,156,18,0.12); }
+  .prof-att-ago.bad { color:var(--danger); background:rgba(231,76,60,0.12); }
+  .prof-att-dim { color:var(--text-dim); font-size:13px; }
+  .prof-att-chip { background:rgba(46,204,113,0.12); border:1px solid rgba(46,204,113,0.3); color:var(--success); border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700; white-space:nowrap; }
   .prof-row { display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); }
   .prof-row:last-child { border-bottom:none; }
   .prof-icon { font-size:18px; flex-shrink:0; margin-top:1px; }

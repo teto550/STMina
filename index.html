@@ -899,8 +899,12 @@
     </div>
     <!-- Attendance dates -->
     <div style="padding:16px 20px 0 20px">
-      <p class="section-title" style="margin:0 0 10px 0">📅 تواريخ الحضور</p>
-      <div id="prof-attend-dates" style="display:flex;flex-wrap:wrap;gap:8px;max-height:160px;overflow-y:auto;padding-bottom:4px"></div>
+      <button type="button" id="prof-att-toggle" class="prof-att-toggle" onclick="toggleProfAttendDates()" aria-expanded="false" aria-controls="prof-attend-dates">
+        <span class="prof-att-arrow" aria-hidden="true">▾</span>
+        <span class="prof-att-title">📅 أيام الحضور <span id="prof-att-total"></span></span>
+        <span id="prof-att-summary" class="prof-att-summary"></span>
+      </button>
+      <div id="prof-attend-dates" style="display:none;flex-wrap:wrap;gap:8px;max-height:220px;overflow-y:auto;padding:10px 0 4px 0"></div>
     </div>
     <!-- Details -->
     <div id="prof-details" style="padding:20px;display:flex;flex-direction:column;gap:12px"></div>

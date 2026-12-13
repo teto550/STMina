@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { state } from '@/core/state';
+import { shownAttendanceCount } from '@/core/attendance-history';
 import { sectionTag } from '@/core/section';
 import { deaconIdOfName, deaconNameOf } from '@/core/servants-index';
 import { db } from '@/core/firebase';
@@ -23,7 +24,9 @@ window.openEdit = (id) => {
   document.getElementById('edit-last-visit-phone').value = s.lastVisitPhone || '';
   document.getElementById('edit-last-visit-home').value  = s.lastVisitHome  || '';
   document.getElementById('edit-notes').value          = s.notes || '';
-  document.getElementById('edit-att-count').value      = s.attendanceCount ?? '';
+  // the count shown (never below zero); it is only saved when the servant changes it (see saveEdit)
+  document.getElementById('edit-att-count').value      = String(shownAttendanceCount(s));
+  document.getElementById('edit-att-count').dataset.shown = String(shownAttendanceCount(s));
   document.getElementById('edit-modal').style.display  = 'block';
   document.body.style.overflow = 'hidden';
 };
@@ -53,9 +56,16 @@ window.saveEdit = async () => {
     lastVisitPhone: document.getElementById('edit-last-visit-phone').value || '',
     lastVisitHome:  document.getElementById('edit-last-visit-home').value  || '',
     notes:          document.getElementById('edit-notes').value.trim() || '',
-    attendanceCount: parseInt(document.getElementById('edit-att-count').value) || 0,
     photo:          state.editPhotoData || '',
   };
+  // عدد مرات الحضور بيتكتب بس لو الخادم غيّره بإيده (قبل كده كان أي حفظ بيرجّع الرقم القديم ويمسح اللي اتسجل في النص)؛
+  // والفرق بينه وبين أيام الحضور الحقيقية بيتحسب بعدين كحضور محفوظ من غير تواريخ (attendanceCarry: null)
+  const attInput = document.getElementById('edit-att-count');
+  const typedCount = Math.max(0, parseInt(attInput.value) || 0);
+  if (String(typedCount) !== attInput.dataset.shown) {
+    updates.attendanceCount = typedCount;
+    updates.attendanceCarry = null;
+  }
 
   await updateDoc(doc(db, 'students', id), updates);
 

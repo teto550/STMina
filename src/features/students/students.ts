@@ -15,6 +15,8 @@ import { nameMatchesSearch } from '@/features/import-export/import-attendance';
 import { CredFilter, filterByCreds } from '@/core/creds-filter';
 import { fetchStudentIdsWithPassword } from '@/api/student-secrets';
 import { badLabelsOf, hasBadData } from '@/core/bad-data';
+import { shownAttendanceCount } from '@/core/attendance-history';
+import { fixNegativeCounts } from '@/features/students/attendance-total';
 
 // ===== STUDENTS =====
 export async function loadStudents({ force = false } = {}) {
@@ -31,6 +33,8 @@ export async function loadStudents({ force = false } = {}) {
   state.stuPwIds = null; // who has a password belongs to the list just replaced: read again if the password filter is on
   updateStats();
   renderStudentsList();
+  // a count below zero (old bug in removing a tick): recount those few kids from their real attendance days
+  fixNegativeCounts(state.allStudents, () => { renderStudentsList(); renderTodayList(); });
   if (state.stuPwFilter !== CredFilter.All && state.currentUserRole === 'admin') { window.setStuCredFilter('pw', state.stuPwFilter); }
 }
 
@@ -226,7 +230,7 @@ window.renderStudentsList = () => {
         <div class="stu-name">${s.name}</div>
         ${hasBadData(s) ? `<div class="bad-tag">🚩 ${badLabelsOf(s).join('، ')}</div>` : ''}
         <div class="stu-grade">${deaconNameOf(s) || 'بدون خادم'}</div>
-        <div style="font-size:12px;color:var(--accent);margin-top:4px;font-weight:700">✅ حضر ${s.attendanceCount || 0} مرة</div>
+        <div style="font-size:12px;color:var(--accent);margin-top:4px;font-weight:700">✅ حضر ${shownAttendanceCount(s)} مرة</div>
       </div>
       ${selectMode ? '' : `<div class="stu-actions">
         <button class="action-btn" onclick="openProfile('${s.id}')">👤 ملف</button>
