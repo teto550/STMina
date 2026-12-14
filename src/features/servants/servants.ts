@@ -9,7 +9,7 @@ import { DEACONS, DEACON_ADMIN_MAP, applyActiveGradeDeacons, loadDeaconsList } f
 import { sortRegisteredFirst, deaconAttendanceCount, deaconStatusOn, getCurrentUserScopedDeaconRows, loadDeaconAttendance, recentDeaconSessions, resetDeaconAttDay } from '@/features/servants/deacon-attendance';
 import { loadPendingDeacons } from '@/features/servants/approvals';
 import { canUseServantsTab } from '@/core/servants-access';
-import { formatAssignedGradesLabel } from '@/core/session';
+import { formatAssignedGradesLabel, getUserManagedGrades } from '@/core/session';
 import { auth, db } from '@/core/firebase';
 import { getDocFast } from '@/core/firestore-helpers';
 import { sectionTag, genderOfSection, ALL_GRADES } from '@/core/section';
@@ -222,11 +222,19 @@ window.renderServantsDirectory = () => {
 };
 
 // الفلتر بالفصل فوق تابي الخدام (الحضور والخدام): بيتعمل بالـReact، والاختيار محفوظ في state عشان التابين يشاركوه
+// the classes offered by the filter: a class coordinator gets "الكل" + only the classes they manage (e.g. their two classes); the admin, and a
+// manager of servants with no class of their own, get every class
+function servantsFilterGrades() {
+  if (state.currentUserRole === 'admin') { return ALL_GRADES; }
+  const mine = getUserManagedGrades();
+  return mine.length ? ALL_GRADES.filter(g => mine.includes(g)) : ALL_GRADES;
+}
+
 function mountServantsClassFilter() {
   const el = document.getElementById('sd-class-filter');
   if (!el) return;
   window.openReactScreen('servants-filter', el, {
-    grades: ALL_GRADES,
+    grades: servantsFilterGrades(),
     value: state.servantsGradeFilter,
     onChange: (grade) => {
       state.servantsGradeFilter = grade;

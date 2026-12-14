@@ -28,9 +28,9 @@ const TONE: Record<'present' | 'excuse' | 'absent', string> = { present: 'tw:tex
 
 const Count: FC<{ value: number; label: string; tone: 'present' | 'excuse' | 'absent' }> = ({ value, label, tone }) => {
   return (
-    <div className="tw:rounded-field tw:border tw:border-line tw:bg-surface-2 tw:px-2.5 tw:py-1.5 tw:text-center">
-      <div className={cn('tw:text-base tw:font-black', value ? TONE[tone] : 'tw:text-dim')}>{value}</div>
-      <div className="tw:text-[9px] tw:text-dim">{label}</div>
+    <div className="tw:flex tw:flex-1 tw:items-center tw:justify-between tw:gap-2 tw:rounded-field tw:border tw:border-line tw:bg-surface-2 tw:px-3 tw:py-1.5">
+      <span className="tw:text-[11px] tw:font-bold tw:text-dim">{label}</span>
+      <span className={cn('tw:text-base tw:font-black', value ? TONE[tone] : 'tw:text-dim')}>{value}</span>
     </div>
   );
 };
@@ -38,16 +38,19 @@ const Count: FC<{ value: number; label: string; tone: 'present' | 'excuse' | 'ab
 export const ServantRow: FC<ServantRowProps> = ({ row, onOpen }) => {
   return (
     <li>
-      <button type="button" onClick={() => onOpen(row.name)} className="tw:flex tw:w-full tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-card tw:border tw:border-line tw:bg-surface tw:p-3 tw:text-start">
-        <Avatar name={row.name} src={row.photo} size={40} />
-        <span className="tw:min-w-0 tw:flex-1">
-          <span className="tw:block tw:truncate tw:text-sm tw:font-bold">{row.name}</span>
-          <span className="tw:mt-0.5 tw:block tw:text-xs tw:text-dim">{row.grade || '—'}{row.registered ? '' : ' · لسه ماسجلش بياناته'}{row.birthday ? ` · 🎂 ${row.birthday}` : ''}</span>
-          {row.history && <span className="tw:mt-1 tw:block tw:text-xs tw:tracking-widest">{row.history}</span>}
+      <button type="button" onClick={() => onOpen(row.name)} className="tw:flex tw:w-full tw:cursor-pointer tw:flex-col tw:gap-2.5 tw:rounded-card tw:border tw:border-line tw:bg-surface tw:p-3 tw:text-start">
+        <span className="tw:flex tw:w-full tw:items-start tw:gap-3">
+          <Avatar name={row.name} src={row.photo} size={40} />
+          <span className="tw:min-w-0 tw:flex-1">
+            {/* the whole name, wrapped onto as many lines as it needs (never cut with "…") */}
+            <span className="tw:block tw:text-[15px] tw:leading-snug tw:font-bold tw:break-words tw:whitespace-normal">{row.name}</span>
+            <span className="tw:mt-0.5 tw:block tw:text-xs tw:text-dim">{row.grade || '—'}{row.registered ? '' : ' · لسه ماسجلش بياناته'}{row.birthday ? ` · 🎂 ${row.birthday}` : ''}</span>
+            {row.history && <span className="tw:mt-1 tw:block tw:text-xs tw:tracking-widest">{row.history}</span>}
+          </span>
         </span>
-        <span className="tw:flex tw:shrink-0 tw:gap-1.5">
-          <Count value={row.sunday} label={`⛪ مدارس أحد${row.metric ? ` · ${row.metric.label}` : ''}`} tone={row.metric?.tone ?? 'present'} />
-          <Count value={row.meeting} label={`👥 اجتماع خدام${row.metric ? ` · ${row.metric.label}` : ''}`} tone={row.metric?.tone ?? 'present'} />
+        <span className="tw:flex tw:w-full tw:gap-2">
+          <Count value={row.sunday} label={`⛪ مدارس الأحد${row.metric ? ` · ${row.metric.label}` : ''}`} tone={row.metric?.tone ?? 'present'} />
+          <Count value={row.meeting} label={`👥 اجتماع الخدام${row.metric ? ` · ${row.metric.label}` : ''}`} tone={row.metric?.tone ?? 'present'} />
         </span>
       </button>
     </li>
