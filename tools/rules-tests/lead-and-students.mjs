@@ -58,6 +58,7 @@ const girlsCells = await account('girlscells', { status: 'approved', grade: '', 
 const pendA = await account('penda', { status: 'pending', grade: G4 });
 const pendB = await account('pendb', { status: 'pending', grade: G4 });
 const pendC = await account('pendc', { status: 'pending', grade: G4 });
+const pendForged = await account('pendforged', { status: 'pending', grade: G4, access: { admin: false, cells: ['male:4'], sections: ['boys'], servants: ['male'] } });
 const pend5 = await account('pend5', { status: 'pending', grade: G5 });
 const pendGirls = await account('pendgirls', { status: 'pending', grade: G4, section: 'girls' });
 
@@ -94,6 +95,7 @@ await check('5. must stay forbidden: lead gives access while approving', false, 
 await check('6. must stay forbidden: lead makes an approved servant a phase lead', false, () => updateDoc(user(lead, serv), { isPhaseLead: true, phaseGrades: [G5, G6] }));
 await check('7. must stay forbidden: lead rejects an approved servant', false, () => updateDoc(user(lead, serv), { status: 'rejected' }));
 await check('8. must stay forbidden: lead changes the access of an approved servant', false, () => updateDoc(user(lead, serv), { access: { admin: false, cells: ['male:5'], sections: ['boys'] } }));
+await check('8b. must stay forbidden: lead approves a request that carries its own access', false, () => updateDoc(user(lead, pendForged), { status: 'approved' }));
 // moving oneself
 await check('9. own data still editable (phones)', true, () => updateDoc(user(serv, serv), { phones: ['01111111111'], phone: '01111111111' }));
 await check('10. must stay forbidden: lead moves themselves to another class', false, () => updateDoc(user(lead, lead), { grade: G5 }));

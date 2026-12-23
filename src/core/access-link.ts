@@ -5,19 +5,16 @@ import { db } from '@/core/firebase';
 import { computeAccess } from '@/core/access-config';
 import type { Access, Cell, Gender } from '@/types/access';
 
-export interface LinkUser { email?: string; name?: string; deaconId?: string; section?: string }
+export interface LinkUser { email?: string; name?: string; section?: string }
 export interface LinkPerson { id: string; name: string; email?: string; section?: string; roleIds?: string[] }
 
 const clean = (s: unknown): string => (typeof s === 'string' ? s : '').replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** The person an account belongs to: the recorded link, else the same email, else the same name in the same section (only when unique). */
+/**
+ * The person an account belongs to: the same email, else the same name in the same section (only when unique). A `deaconId` that is already on the
+ * request is ignored on purpose (2026-12-24): the person who signs up could have written it, and it would hand them that person's roles.
+ */
 export function pickPerson(user: LinkUser, people: LinkPerson[]): LinkPerson | null {
-  if (user.deaconId) {
-    const p = people.find((x) => x.id === user.deaconId);
-    if (p) {
-      return p;
-    }
-  }
   const email = clean(user.email);
   if (email) {
     const m = people.filter((p) => clean(p.email) === email);
@@ -58,12 +55,6 @@ export async function findApprovalPatch(user: LinkUser): Promise<Record<string, 
     const v = d.data();
     found.set(d.id, { id: d.id, name: String(v.name ?? ''), email: v.email as string | undefined, section: v.section as string | undefined, roleIds: (v.roleIds as string[] | undefined) ?? [] });
   };
-  if (user.deaconId) {
-    const s = await getDoc(doc(db, 'deacons', user.deaconId));
-    if (s.exists()) {
-      add(s);
-    }
-  }
   if (user.email) {
     const email = clean(user.email);
     // the emails are kept in `deacon_emails/{deaconId}` (not readable without signing in); an old person may still carry it on `deacons`
@@ -85,5 +76,8 @@ export async function findApprovalPatch(user: LinkUser): Promise<Record<string, 
   }
   const roles = (await Promise.all((person.roleIds ?? []).map((id) => getDoc(doc(db, 'roles', id)))))
     .filter((s) => s.exists()).map((s) => ({ admin: s.data()?.admin === true, cells: (s.data()?.cells ?? []) as Cell[], servants: ((s.data()?.servants ?? []) as string[]).filter((g): g is Gender => g === 'male' || g === 'female') }));
-  return approvalPatch(person, roles);
+  // The list of names is public and the sign-up form lets anyone pick one, so a name alone never makes an admin: that needs the email the admin
+  // recorded for the person (or an admin who gives the role by hand in "المستخدمين والأدوار")
+  const sameEmail = !!person.email && clean(person.email) === clean(user.email);
+  return approvalPatch(person, sameEmail ? roles : roles.filter((r) => !r.admin));
 }

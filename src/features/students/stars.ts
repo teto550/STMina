@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { updateDoc, doc } from 'firebase/firestore';
 import { state } from '@/core/state';
 import { nameMatchesSearch } from '@/features/import-export/import-attendance';
@@ -29,10 +30,10 @@ window.renderStarResults = () => {
     const full  = count >= 6;
     return `<div style="display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px">
       <div style="flex:1;min-width:0">
-        <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.name}</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:2px">⭐ ${count} / 6</div>
+        <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:2px">⭐ ${Number(count) || 0} / 6</div>
       </div>
-      <button class="action-btn green" style="flex:none;padding:8px 14px;${full ? 'opacity:.5;cursor:not-allowed' : ''}" ${full ? 'disabled' : ''} onclick="addStar('${s.id}')">➕ نجمة</button>
+      <button class="action-btn green" style="flex:none;padding:8px 14px;${full ? 'opacity:.5;cursor:not-allowed' : ''}" ${full ? 'disabled' : ''} onclick="addStar('${jsArg(s.id)}')">➕ نجمة</button>
     </div>`;
   }).join('');
 };

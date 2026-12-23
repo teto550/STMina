@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { collection } from 'firebase/firestore';
 import { lowerStudentAttendanceCount } from '@/api/attendance-history';
 import { state } from '@/core/state';
@@ -22,8 +23,8 @@ window.openExportModal = async () => {
       const parts = d.split('-');
       const label = `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
       return `<div class="date-chip-wrap">
-        <button class="date-chip" data-date="${d}" onclick="toggleDate(this)">${label}</button>
-        <button class="date-chip-del" onclick="event.stopPropagation(); deleteDateAttendance('${d}','${label}')" title="حذف هذا التاريخ نهائيًا">✕</button>
+        <button class="date-chip" data-date="${esc(d)}" onclick="toggleDate(this)">${esc(label)}</button>
+        <button class="date-chip-del" onclick="event.stopPropagation(); deleteDateAttendance('${jsArg(d)}','${jsArg(label)}')" title="حذف هذا التاريخ نهائيًا">✕</button>
       </div>`;
     }).join('');
   document.getElementById('export-modal').style.display = 'flex';
@@ -84,7 +85,7 @@ window.doExport = async () => {
   if (!window.ExcelJS) {
     await new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+      s.src = new URL('vendor/exceljs-4.4.0.min.js', document.baseURI).href;
       s.onload = res; s.onerror = rej;
       document.head.appendChild(s);
     });

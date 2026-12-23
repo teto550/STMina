@@ -14,6 +14,8 @@ export interface UserDoc {
   phaseGrades?: string[] | string | null;
   gender?: string;
   section?: string;
+  /** the person of the servants list this account belongs to; written on approval, never by the account itself */
+  deaconId?: string;
   access?: { admin?: boolean; cells?: string[]; sections?: string[]; servants?: string[] } | null;
   phones?: string[];
   phone?: string;

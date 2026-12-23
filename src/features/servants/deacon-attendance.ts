@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { collection, doc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { getPreferences } from '@/api/preferences';
 import { canUseServantsTab } from '@/core/servants-access';
@@ -201,9 +202,9 @@ window.renderOnlineAttPicker = () => {
   cont.innerHTML = list.map(name => {
     const already = !!todayMap[name];
     const excused = !!excuseMap[name];
-    const safe = name.replace(/'/g, "\\'");
+    const safe = jsArg(name);
     return `<div class="manual-result-item ${already ? 'already' : ''}" onclick="onlineDeaconToggleAttendance('${safe}')">
-      <div style="flex:1"><div class="manual-result-name">${name}</div></div>
+      <div style="flex:1"><div class="manual-result-name">${esc(name)}</div></div>
       <div style="display:flex;gap:6px;flex-shrink:0">
         <div style="${boxStyle(already, 'var(--success)', '46,204,113')}">${already ? '✓ ' : ''}حضور</div>
         <div style="${boxStyle(excused, 'var(--warning)', '243,156,18')}" onclick="event.stopPropagation();onlineDeaconToggleExcuse('${safe}')">${excused ? '✓ ' : ''}اعتذار</div>
@@ -272,10 +273,10 @@ window.renderDeaconAttPicker = () => {
       ? `<div style="font-size:12px;font-weight:800;color:var(--text-dim);padding:10px 4px 4px;border-top:1px dashed var(--border);margin-top:6px">⏳ لسه ماسجلوش في البرنامج</div>` : '';
     const already = !!todayMap[name];
     const excused = !!excuseMap[name];
-    const safe = name.replace(/'/g, "\\'");
+    const safe = jsArg(name);
     // الضغط على الصف أو مربع "حضور" = حضور، ومربع "اعتذار" = اعتذار (واحد بس منهم في اليوم)
     return `${divider}<div class="manual-result-item ${already ? 'already' : ''}" onclick="deaconToggleAttendance('${safe}')">
-      <div style="flex:1"><div class="manual-result-name">${name}</div></div>
+      <div style="flex:1"><div class="manual-result-name">${esc(name)}</div></div>
       <div style="display:flex;gap:6px;flex-shrink:0">
         <div style="${boxStyle(already, 'var(--success)', '46,204,113')}">${already ? '✓ ' : ''}حضور</div>
         <div style="${boxStyle(excused, 'var(--warning)', '243,156,18')}" onclick="event.stopPropagation();deaconToggleExcuse('${safe}')">${excused ? '✓ ' : ''}اعتذار</div>
@@ -453,9 +454,9 @@ export function renderDeaconAttDatesList() {
     const presentCount = Object.keys(map[key] || {}).filter(n => allNames.has(n)).length;
     const excuseCount = Object.keys(eMap[key] || {}).filter(n => allNames.has(n)).length;
     const active = selectedDeaconAttDate === key;
-    return `<div class="manual-result-item${active ? ' already' : ''}" style="cursor:pointer" onclick="selectDeaconAttDate('${key}')">
+    return `<div class="manual-result-item${active ? ' already' : ''}" style="cursor:pointer" onclick="selectDeaconAttDate('${jsArg(key)}')">
       <div style="flex:1">
-        <div class="manual-result-name">${dateKeyLabel(key)}</div>
+        <div class="manual-result-name">${esc(dateKeyLabel(key))}</div>
         <div class="manual-result-grade">${presentCount} خادم حضروا${excuseCount ? ` · ${excuseCount} اعتذار` : ''}</div>
       </div>
       <span style="color:var(--accent);font-size:13px;font-weight:700">${active ? '✓ محدد' : 'عرض ←'}</span>
@@ -489,13 +490,13 @@ function renderDeaconAttDayDetail() {
   const emptyMsg = mode === 'present' ? 'لا يوجد حضور في هذا اليوم' : mode === 'excuse' ? 'لا يوجد اعتذار في هذا اليوم' : 'لا يوجد غياب في هذا اليوم';
   const emptyIcon = mode === 'present' ? '✅' : mode === 'excuse' ? '📝' : '📋';
   const dateKey = selectedDeaconAttDate;
-  const delBtn = (fn, safe) => `<button onclick="${fn}('${safe}','${dateKey}')" style="background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.25);border-radius:8px;color:var(--danger);font-size:12px;padding:4px 8px;cursor:pointer">🗑 إلغاء</button>`;
+  const delBtn = (fn, safe) => `<button onclick="${fn}('${safe}','${jsArg(dateKey)}')" style="background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.25);border-radius:8px;color:var(--danger);font-size:12px;padding:4px 8px;cursor:pointer">🗑 إلغاء</button>`;
   wrap.innerHTML = `
-    <p class="section-title" style="margin:0 0 10px 0">${title} — ${DEACON_ATT_TYPES[currentDeaconAttType].short} — ${dateKeyLabel(dateKey)}</p>
+    <p class="section-title" style="margin:0 0 10px 0">${title} — ${DEACON_ATT_TYPES[currentDeaconAttType].short} — ${esc(dateKeyLabel(dateKey))}</p>
     ${list.length ? list.map(name => {
-        const safe = name.replace(/'/g, "\\'");
+        const safe = jsArg(name);
         return `<div class="manual-result-item">
-        <div style="flex:1"><div class="manual-result-name">${name}</div></div>
+        <div style="flex:1"><div class="manual-result-name">${esc(name)}</div></div>
         ${mode === 'present' ? delBtn('removeDeaconAttendance', safe) : mode === 'excuse' ? delBtn('removeDeaconExcuse', safe) : ''}
       </div>`;
       }).join('') : `<div class="empty-state"><div class="empty-icon">${emptyIcon}</div>${emptyMsg}</div>`}

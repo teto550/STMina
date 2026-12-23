@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc } from '@/core/html';
 import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { recordBackView } from '@/features/shell/back-nav';
 import { avatarPlaceholder } from '@/features/students/photos';
@@ -259,10 +260,9 @@ window.openDeaconProfile = (name) => {
 
   const canEdit = state.currentUserRole === 'admin' || state.currentUserIsLead || state.currentUserName === name;
   const editBtn = document.getElementById('dprof-edit-btn');
-  const safeName = name.replace(/'/g, "\\'");
   // a servant who has not registered yet can still be renamed (by an admin)
   editBtn.style.display = ((canEdit && u) || (state.currentUserRole === 'admin' && raw)) ? 'inline-block' : 'none';
-  editBtn.setAttribute('onclick', `openEditDeaconProfile('${safeName}')`);
+  editBtn.setAttribute('onclick', `openEditDeaconProfile(${JSON.stringify(name)})`);
 
   const rows = [];
   rows.push({ icon: '⛪', key: 'حضور مدارس الأحد', val: `${deaconAttendanceCount(name, 'sunday')} مرة` });
@@ -290,9 +290,9 @@ window.openDeaconProfile = (name) => {
       <div class="prof-icon">${f.icon}</div>
       <div style="flex:1">
         <div class="prof-key">${f.key}</div>
-        ${f.isPhone ? `<a href="tel:${f.val}" class="prof-val phone-link">${f.val}</a>`
-          : f.isEmail ? `<a href="mailto:${f.val}" class="prof-val phone-link">${f.val}</a>`
-          : `<div class="prof-val">${f.val}</div>`}
+        ${f.isPhone ? `<a href="tel:${esc(f.val)}" class="prof-val phone-link">${esc(f.val)}</a>`
+          : f.isEmail ? `<a href="mailto:${esc(f.val)}" class="prof-val phone-link">${esc(f.val)}</a>`
+          : `<div class="prof-val">${esc(f.val)}</div>`}
       </div>
     </div>`).join('');
 

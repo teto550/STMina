@@ -70,8 +70,8 @@ No app change is needed and no data migration: deploy the rules alone (`firebase
 Still open: `deacons` is readable without signing in (registration needs the names) and holds `email`; hiding the emails needs the email moved
 to a signed-in-only place (access-link, admin roles) and a data migration.
 Publishing (2026-12-12): `.github/workflows/firestore-rules.yml` runs `npm run test:rules` on every change to the rules or their tests, and on
-main publishes the rules to Firebase when the `FIREBASE_SERVICE_ACCOUNT` repository secret is set (a service account key with only the
-"Firebase Rules Admin" role). It can also be started by hand from the Actions tab (Run workflow).
+main publishes the rules to Firebase without any stored key (Workload Identity, account `rules-publisher` with only the "Firebase Rules
+Admin" role; `tools/publish-rules.mjs`). It can also be started by hand from the Actions tab (Run workflow).
 
 ## Servants' emails (2026-12-12)
 `deacons` stays readable without signing in, because the registration form lists the names before the account exists. So it no longer holds
@@ -79,3 +79,10 @@ an email: the roles screen writes the email to `deacon_emails/{deaconId}` = { em
 them by email in `core/access-link.ts`; write: admins), and the rules refuse a `deacons` create / update that carries `email`. Old documents
 are moved once with `tools/firestore/move-deacon-emails.cjs`; ORDER: publish the app, run the script, then publish the rules. Checked by
 `tools/rules-tests/deacon-emails.mjs`.
+
+## Sign-up and what people write (2026-12-24)
+- A new `users` document may hold only the fields the form writes (`hasOnly` in the create rule), so an account cannot arrive with its own
+  `deaconId` or `access`. Approval ignores and removes both if an older request has them, and a lead cannot approve such a request at all.
+- Picking a name from the public list never makes an admin: the admin role needs the email recorded for that person (`core/access-link.ts`). The
+  request card tells an admin what the approval gives before they tap.
+- Everything people write goes through `esc` / `jsArg` (`src/core/html.ts`) before it enters an HTML string of an old screen.

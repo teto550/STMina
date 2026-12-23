@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc } from '@/core/html';
 import { state } from '@/core/state';
 
 // ===== PRINT ID CARD (avatar + name + class + reward stars) =====
@@ -38,8 +39,8 @@ function buildIdCardHTML(s) {
       <img class="pphoto" style="border-color:${color}" src="${photoUrl}">
       ${starsLeft}
       <div class="pinfo">
-        <div class="pname">${s.name}</div>
-        ${s.grade ? `<div class="pgrade" style="color:${color}">${s.grade}</div>` : ''}
+        <div class="pname">${esc(s.name)}</div>
+        ${s.grade ? `<div class="pgrade" style="color:${color}">${esc(s.grade)}</div>` : ''}
       </div>
       ${starsRight}
     </div>

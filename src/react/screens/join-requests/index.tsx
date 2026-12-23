@@ -75,6 +75,7 @@ const JoinRequests: FC<JoinRequestsProps> = ({ close, section, grades, onlySecti
                 <RequestCard
                   key={r.id}
                   request={r}
+                  isAdmin={isAdmin}
                   busy={decide.isPending && decide.variables?.uid === r.id}
                   onApprove={() => decide.mutate({ uid: r.id, approve: true })}
                   onReject={() => decide.mutate({ uid: r.id, approve: false })}

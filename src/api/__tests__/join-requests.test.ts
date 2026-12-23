@@ -16,10 +16,12 @@ vi.mock('firebase/firestore', () => ({
   where: (...a: unknown[]) => ['where', ...a],
   query: (...a: unknown[]) => { queryCalls.push(a); return 'q'; },
   getDocs: vi.fn(async () => ({ docs })),
-  getDoc: vi.fn(), doc: vi.fn(), updateDoc: vi.fn(),
+  getDoc: vi.fn(), doc: vi.fn(), updateDoc: vi.fn(), deleteField: () => 'DELETED',
 }));
 
-import { fetchJoinRequests } from '@/api/join-requests';
+import { getDoc, updateDoc } from 'firebase/firestore';
+import { findApprovalPatch } from '@/core/access-link';
+import { approveJoinRequest, fetchJoinRequests, previewApproval } from '@/api/join-requests';
 
 beforeEach(() => { queryCalls.length = 0; });
 
@@ -41,5 +43,21 @@ describe('fetchJoinRequests', () => {
     expect(queryCalls[0]).toEqual(['users', ['where', 'status', '==', 'pending'], ['where', 'section', '==', 'boys']]);
     await fetchJoinRequests({ section: 'boys', grades: [] });
     expect(queryCalls[1]).toEqual(['users', ['where', 'status', '==', 'pending']]);
+  });
+});
+
+describe('access that a request carries', () => {
+  const tampered = { name: 'X', status: 'pending', access: { admin: true, cells: ['male:4'] }, deaconId: 'boss' };
+
+  it('is removed when an admin approves', async () => {
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => tampered } as never);
+    vi.mocked(findApprovalPatch).mockResolvedValueOnce({});
+    await approveJoinRequest('u1', true);
+    expect(vi.mocked(updateDoc).mock.lastCall?.[1]).toEqual({ status: 'approved', access: 'DELETED', deaconId: 'DELETED' });
+  });
+
+  it('is reported before the decision, together with what the approval really gives', async () => {
+    vi.mocked(findApprovalPatch).mockResolvedValueOnce({ deaconId: 'p', access: { admin: false, cells: ['male:4', 'male:5'], servants: ['male'] } });
+    expect(await previewApproval({ id: 'u1', ...tampered })).toEqual({ admin: false, classes: 2, servants: true, tampered: true });
   });
 });

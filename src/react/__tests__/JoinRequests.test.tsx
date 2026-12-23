@@ -6,7 +6,9 @@ import { vi } from 'vitest';
 const fetchJoinRequests = vi.fn();
 const approveJoinRequest = vi.fn(async (..._a: unknown[]) => undefined);
 const rejectJoinRequest = vi.fn(async (..._a: unknown[]) => undefined);
+const previewApproval = vi.fn(async (..._a: unknown[]) => ({ admin: false, classes: 0, servants: false, tampered: false }));
 vi.mock('@/api/join-requests', () => ({
+  previewApproval: (...a: unknown[]) => previewApproval(...a),
   fetchJoinRequests: (...a: unknown[]) => fetchJoinRequests(...a),
   approveJoinRequest: (...a: unknown[]) => approveJoinRequest(...a),
   rejectJoinRequest: (...a: unknown[]) => rejectJoinRequest(...a),
@@ -54,6 +56,15 @@ describe('JoinRequests', () => {
     await waitFor(() => expect(screen.queryByText('مينا باسم')).not.toBeInTheDocument());
     expect(approveJoinRequest).toHaveBeenCalledWith('u1', true);
     await waitFor(() => expect(onCount).toHaveBeenLastCalledWith(1));
+  });
+
+  it('says before approving that the account will become an admin, or that it carries access its owner wrote', async () => {
+    fetchJoinRequests.mockResolvedValue([mina, mark]);
+    previewApproval.mockResolvedValueOnce({ admin: true, classes: 0, servants: false, tampered: false }).mockResolvedValueOnce({ admin: false, classes: 2, servants: false, tampered: true });
+    open();
+    expect(await screen.findByText(/هيبقى أدمن كامل/)).toBeInTheDocument();
+    expect(await screen.findByText(/صلاحية على 2 فصل/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('من بره البرنامج');
   });
 
   it('rejecting needs a second tap', async () => {

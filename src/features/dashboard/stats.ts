@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { updateDoc, doc } from 'firebase/firestore';
 import { isDeaconOf, deaconNameOf } from '@/core/servants-index';
 import { state } from '@/core/state';
@@ -35,7 +36,7 @@ export function initStatsTab() {
   const sel = document.getElementById('stats-deacon-filter');
   const cur = sel.value;
   sel.innerHTML = '<option value="">كل الخدام</option>' +
-    DEACONS.map(d => `<option${cur===d?' selected':''}>${d}</option>`).join('');
+    DEACONS.map(d => `<option${cur===d?' selected':''}>${esc(d)}</option>`).join('');
   const hasNotes = syncNotesSubtab();
   // the ranking screen's data is read in the background (it is drawn in its hidden panel), so the sub-tab opens with the stars ready
   if (hasNotes && currentStatsSubtab !== 'notes') { renderNotesStats(); }
@@ -96,11 +97,11 @@ function renderAttendanceStats() {
     const lastLabel = s.lastAttendDate
       ? new Date(s.lastAttendDate + 'T00:00:00').toLocaleDateString('ar-EG', { day:'numeric', month:'long', year:'numeric' })
       : '';
-    return `<div class="student-item" onclick="openProfile('${s.id}')" style="cursor:pointer">
+    return `<div class="student-item" onclick="openProfile('${jsArg(s.id)}')" style="cursor:pointer">
       ${avatarBox(s, 42)}
       <div class="student-info">
-        <div class="student-name">${s.name}</div>
-        <div class="student-id">🙏 ${deaconNameOf(s) || 'بدون خادم'}${lastLabel ? ' · آخر حضور: '+lastLabel : ''}</div>
+        <div class="student-name">${esc(s.name)}</div>
+        <div class="student-id">🙏 ${esc(deaconNameOf(s) || 'بدون خادم')}${lastLabel ? ' · آخر حضور: '+esc(lastLabel) : ''}</div>
       </div>
       <div style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);color:var(--success);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">✅ آخر ${attendanceCount} مرة</div>
     </div>`;
@@ -126,13 +127,13 @@ function renderStarStats() {
 
   cont.innerHTML = list.map((s, i) => {
     const count = s.starCount || 0;
-    return `<div class="student-item" onclick="openProfile('${s.id}')" style="cursor:pointer">
+    return `<div class="student-item" onclick="openProfile('${jsArg(s.id)}')" style="cursor:pointer">
       ${avatarBox(s, 42)}
       <div class="student-info">
-        <div class="student-name">${i < 3 && count > 0 ? ['🥇','🥈','🥉'][i]+' ' : ''}${s.name}</div>
-        <div class="student-id">🙏 ${deaconNameOf(s) || 'بدون خادم'}</div>
+        <div class="student-name">${i < 3 && count > 0 ? ['🥇','🥈','🥉'][i]+' ' : ''}${esc(s.name)}</div>
+        <div class="student-id">🙏 ${esc(deaconNameOf(s) || 'بدون خادم')}</div>
       </div>
-      <div style="background:rgba(241,196,15,0.15);border:1px solid rgba(241,196,15,0.35);color:#f1c40f;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">⭐ ${count} / 6</div>
+      <div style="background:rgba(241,196,15,0.15);border:1px solid rgba(241,196,15,0.35);color:#f1c40f;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">⭐ ${Number(count) || 0} / 6</div>
     </div>`;
   }).join('');
 }
@@ -185,15 +186,15 @@ function renderBirthdayStats() {
     const currentYear = new Date().getFullYear();
     const given = s.giftYear === currentYear;
     return `<div class="student-item" style="cursor:pointer">
-      <div onclick="openProfile('${s.id}')" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
+      <div onclick="openProfile('${jsArg(s.id)}')" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
         ${avatarBox(s, 42)}
         <div class="student-info">
-          <div class="student-name">${s.name}</div>
-          <div class="student-id">🙏 ${deaconNameOf(s) || 'بدون خادم'}</div>
+          <div class="student-name">${esc(s.name)}</div>
+          <div class="student-id">🙏 ${esc(deaconNameOf(s) || 'بدون خادم')}</div>
         </div>
       </div>
-      <div style="background:rgba(243,156,18,0.15);border:1px solid rgba(243,156,18,0.3);color:var(--warning);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">🎂 ${dayLabel}</div>
-      <button onclick="event.stopPropagation();toggleBirthdayGift('${s.id}')" title="${given ? 'إلغاء' : 'خد الهدية'}" style="flex-shrink:0;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;font-weight:700;
+      <div style="background:rgba(243,156,18,0.15);border:1px solid rgba(243,156,18,0.3);color:var(--warning);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap">🎂 ${esc(dayLabel)}</div>
+      <button onclick="event.stopPropagation();toggleBirthdayGift('${jsArg(s.id)}')" title="${given ? 'إلغاء' : 'خد الهدية'}" style="flex-shrink:0;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;font-weight:700;
         background:${given ? 'rgba(46,204,113,0.15)' : 'var(--surface2)'};
         border:1px solid ${given ? 'rgba(46,204,113,0.4)' : 'var(--border)'};
         color:${given ? 'var(--success)' : 'var(--text-dim)'}">${given ? '✓' : ''}</button>
@@ -255,13 +256,13 @@ function renderAbsenceStats() {
     const lastLabel = s.lastAttendDate
       ? new Date(s.lastAttendDate + 'T00:00:00').toLocaleDateString('ar-EG', { day:'numeric', month:'long', year:'numeric' })
       : 'لم يحضر أبداً';
-    return `<div class="student-item" onclick="openProfile('${s.id}')" style="cursor:pointer">
+    return `<div class="student-item" onclick="openProfile('${jsArg(s.id)}')" style="cursor:pointer">
       ${avatarBox(s, 42)}
       <div class="student-info">
-        <div class="student-name">${s.name}</div>
-        <div class="student-id">🙏 ${deaconNameOf(s) || 'بدون خادم'}</div>
+        <div class="student-name">${esc(s.name)}</div>
+        <div class="student-id">🙏 ${esc(deaconNameOf(s) || 'بدون خادم')}</div>
       </div>
-      <div style="background:rgba(231,76,60,0.12);border:1px solid rgba(231,76,60,0.3);color:var(--danger);border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap;text-align:center">آخر حضور:<br>${lastLabel}</div>
+      <div style="background:rgba(231,76,60,0.12);border:1px solid rgba(231,76,60,0.3);color:var(--danger);border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap;text-align:center">آخر حضور:<br>${esc(lastLabel)}</div>
     </div>`;
   }).join('');
 }

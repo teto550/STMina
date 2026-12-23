@@ -54,6 +54,9 @@ const check = async (name, shouldBeAllowed, action) => {
   results.push({ name, expected: shouldBeAllowed ? 'allowed' : 'denied', outcome, ok, detail });
 };
 
+await check('0a. must stay forbidden: sign up with the person link of someone else (deaconId)', false, () => setDoc(ref, { ...registration, deaconId: 'the-admin' }));
+await check('0b. must stay forbidden: sign up with ready-made access', false, () => setDoc(ref, { ...registration, access: { admin: false, cells: ['male:4'], sections: ['boys'], servants: ['male'] } }));
+await check('0c. must stay forbidden: sign up with a field the form does not write', false, () => setDoc(ref, { ...registration, pushNotifiedAt: 1 }));
 await check('1. sign-up writes the account document (create)', true, () => setDoc(ref, registration));
 await adminPatch({ status: 'approved' }); // the admin approves the request
 await check('2. "complete your data" page: phones, address, dob, study (setDoc merge)', true, () =>

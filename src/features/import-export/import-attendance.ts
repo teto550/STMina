@@ -13,7 +13,8 @@ export async function ensureXLSXLoaded() {
   if (window.XLSX) return;
   await new Promise((res, rej) => {
     const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    // our own copy of the official SheetJS 0.20.3 file: 0.18.5 (the last one on npm / cdnjs) has two known holes for a crafted file
+    s.src = new URL('vendor/xlsx-0.20.3.full.min.js', document.baseURI).href;
     s.onload = res; s.onerror = rej;
     document.head.appendChild(s);
   });

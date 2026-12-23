@@ -1,8 +1,9 @@
 // @ts-nocheck
+import { esc } from '@/core/html';
 
 // ===== حقول تليفون متعددة (فورم التسجيل + استكمال البيانات + تعديل ملف الخادم) =====
 function phoneRowHtml(value) {
-  const v = (value || '').replace(/"/g, '&quot;');
+  const v = esc(value);
   return `<div class="phone-row" style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
     <input type="tel" class="field-input phone-input" dir="ltr" placeholder="01xxxxxxxxx" value="${v}" style="margin-bottom:0;flex:1">
     <button type="button" onclick="removePhoneRow(this)" style="background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.25);border-radius:8px;color:var(--danger);width:36px;height:36px;flex-shrink:0;cursor:pointer;font-size:16px">✕</button>

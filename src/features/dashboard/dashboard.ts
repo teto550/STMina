@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc } from '@/core/html';
 import { state } from '@/core/state';
 import { isDeaconOf, deaconNameOf } from '@/core/servants-index';
 import { collection, orderBy, query, where } from 'firebase/firestore';
@@ -101,7 +102,7 @@ function dashBarChart(rows, color, suffix) {
     return `<div class="dash-bar-row">
       <div class="dash-bar-head">
         <span class="dash-rank ${rank}">${i + 1}</span>
-        <span class="dash-bar-name">${r.name}</span>
+        <span class="dash-bar-name">${esc(r.name)}</span>
         <span class="dash-bar-val" style="color:${color}">${r.value}${suffix || ''}</span>
       </div>
       <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.max(pct, 3)}%;background:${color}"></div></div>
@@ -110,7 +111,7 @@ function dashBarChart(rows, color, suffix) {
 }
 
 function dashCard(title, inner) {
-  return `<div class="dash-card"><div class="dash-card-title">${title}</div>${inner}</div>`;
+  return `<div class="dash-card"><div class="dash-card-title">${esc(title)}</div>${inner}</div>`;
 }
 
 function buildDashboardHTML() {
@@ -162,7 +163,7 @@ function buildDashboardHTML() {
       .filter(r => r.n > 0).sort((a, b) => b.n - a.n);
     const inner = rows.length
       ? rows.map(r => `<div class="dash-li">
-          <span class="dash-li-name">${r.name}</span>
+          <span class="dash-li-name">${esc(r.name)}</span>
           <span class="dash-li-val">${r.n} من ${r.t}</span>
           <span class="dash-pill ${r.n >= r.t ? 'bad' : 'warn'}">لسه متأخر</span>
         </div>`).join('')
@@ -174,7 +175,7 @@ function buildDashboardHTML() {
     const rows = names.map(d => ({ name: d, n: stats[d].never })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
     const inner = rows.length
       ? rows.map(r => `<div class="dash-li">
-          <span class="dash-li-name">${r.name}</span>
+          <span class="dash-li-name">${esc(r.name)}</span>
           <span class="dash-pill bad">${r.n} مخدوم مفيش تواصل</span>
         </div>`).join('')
       : `<div class="dash-empty">تمام ✅ كل المخدومين اتواصل معاهم</div>`;
@@ -194,7 +195,7 @@ function buildDashboardHTML() {
         const cls = pct >= 75 ? 'ok' : pct >= 40 ? 'warn' : 'bad';
         return `<div class="dash-li">
           <span class="dash-rank ${i < 3 ? 'top' + (i + 1) : ''}">${i + 1}</span>
-          <span class="dash-li-name">${r.name}</span>
+          <span class="dash-li-name">${esc(r.name)}</span>
           <span class="dash-li-val">✅ ${r.present} · 📝 ${r.excuse} · ❌ ${r.absent}</span>
           <span class="dash-pill ${cls}">${pct}%</span>
         </div>`;
@@ -206,8 +207,8 @@ function buildDashboardHTML() {
   if (active.includes('noDeacon')) {
     const inner = noDeaconList.length
       ? noDeaconList.map(s => `<div class="dash-li">
-          <span class="dash-li-name">${s.name}</span>
-          <span class="dash-phone">${studentPhonesLabel(s)}</span>
+          <span class="dash-li-name">${esc(s.name)}</span>
+          <span class="dash-phone">${esc(studentPhonesLabel(s))}</span>
         </div>`).join('')
       : `<div class="dash-empty">تمام ✅ كل المخدومين ليهم خادم</div>`;
     out += dashCard('⚠️ مخدومين بدون خادم افتقاد', inner);
@@ -218,11 +219,11 @@ function buildDashboardHTML() {
       const st = stats[d];
       const rows = st.students.length
         ? st.students.map(s => `<div class="dash-li">
-            <span class="dash-li-name">${s.name}</span>
-            <span class="dash-phone">${studentPhonesLabel(s)}</span>
+            <span class="dash-li-name">${esc(s.name)}</span>
+            <span class="dash-phone">${esc(studentPhonesLabel(s))}</span>
           </div>`).join('')
         : `<div class="dash-empty">مفيش مخدومين متسجلين تحت اسمه</div>`;
-      return `<div class="dash-sub-name">🙏 ${d} <span style="font-size:11px;color:var(--text-dim);font-weight:700">(${st.total})</span></div>${rows}`;
+      return `<div class="dash-sub-name">🙏 ${esc(d)} <span style="font-size:11px;color:var(--text-dim);font-weight:700">(${st.total})</span></div>${rows}`;
     }).join('');
     out += dashCard('📄 قائمة تفصيلية بالتليفونات', inner || `<div class="dash-empty">مفيش خدام</div>`);
   }
@@ -304,7 +305,7 @@ function buildDashboardPrintDocument(bodyHtml) {
 </style></head>
 <body>
   <h1>📊 داشبورد الخدام</h1>
-  <div class="sub">${dashSubtitle()} · ${new Date().toLocaleDateString('ar-EG', { day:'numeric', month:'long', year:'numeric' })}</div>
+  <div class="sub">${esc(dashSubtitle())} · ${new Date().toLocaleDateString('ar-EG', { day:'numeric', month:'long', year:'numeric' })}</div>
   ${bodyHtml}
 </body></html>`;
 }

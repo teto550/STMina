@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { getPreferences } from '@/api/preferences';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { deaconNameOf } from '@/core/servants-index';
@@ -136,17 +137,17 @@ export function renderTodayList() {
     const present = !!state.todayAttendance[s.id];
     const bdayStr = s.dob ? new Date(s.dob + 'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'long'}) : '';
     const subLine = isBirthdayFilter
-      ? `${deaconNameOf(s) || 'بدون خادم'} <span style="font-size:10px;opacity:0.8">• 🎂 ${bdayStr || 'بدون تاريخ ميلاد'}</span>`
-      : `${deaconNameOf(s) || 'بدون خادم'} <span style="font-size:10px;opacity:0.8">• حضر ${shownAttendanceCount(s)} مرة</span>`;
+      ? `${esc(deaconNameOf(s) || 'بدون خادم')} <span style="font-size:10px;opacity:0.8">• 🎂 ${esc(bdayStr) || 'بدون تاريخ ميلاد'}</span>`
+      : `${esc(deaconNameOf(s) || 'بدون خادم')} <span style="font-size:10px;opacity:0.8">• حضر ${Number(shownAttendanceCount(s)) || 0} مرة</span>`;
     const bad = hasBadData(s);
     return `<div class="student-item ${present?'present':''}${bad ? ' bad-data' : ''}">
       ${avatarBox(s, 42)}
       <div class="student-info">
-        <div class="student-name${bad ? ' bad-click' : ''}"${bad ? ` onclick="openBadFix('${s.id}')" title="بيانات خاطئة — اضغط للتصحيح"` : ''}>${s.name}</div>
+        <div class="student-name${bad ? ' bad-click' : ''}"${bad ? ` onclick="openBadFix('${jsArg(s.id)}')" title="بيانات خاطئة — اضغط للتصحيح"` : ''}>${esc(s.name)}</div>
         ${bad ? `<div class="bad-tag">🚩 ${badLabelsOf(s).join('، ')}</div>` : ''}
         <div class="student-id">${subLine}</div>
       </div>
-      <div class="manual-check-box ${present ? 'checked' : ''}" onclick="manualToggleAttendance('${s.id}')">✓</div>
+      <div class="manual-check-box ${present ? 'checked' : ''}" onclick="manualToggleAttendance('${jsArg(s.id)}')">✓</div>
     </div>`;
   }).join('');
 }
@@ -176,12 +177,12 @@ window.onManualSearch = () => {
   cont.innerHTML = list.map(s => {
     const already = !!state.todayAttendance[s.id];
     const bad = hasBadData(s);
-    return `<div class="manual-result-item ${already ? 'already' : ''}${bad ? ' bad-data' : ''}" onclick="manualToggleAttendance('${s.id}')">
+    return `<div class="manual-result-item ${already ? 'already' : ''}${bad ? ' bad-data' : ''}" onclick="manualToggleAttendance('${jsArg(s.id)}')">
       ${avatarBox(s, 36)}
       <div style="flex:1">
-        <div class="manual-result-name${bad ? ' bad-click' : ''}"${bad ? ` onclick="event.stopPropagation();openBadFix('${s.id}')" title="بيانات خاطئة — اضغط للتصحيح"` : ''}>${s.name}</div>
+        <div class="manual-result-name${bad ? ' bad-click' : ''}"${bad ? ` onclick="event.stopPropagation();openBadFix('${jsArg(s.id)}')" title="بيانات خاطئة — اضغط للتصحيح"` : ''}>${esc(s.name)}</div>
         ${bad ? `<div class="bad-tag">🚩 ${badLabelsOf(s).join('، ')}</div>` : ''}
-        <div class="manual-result-grade">${s.grade||''}</div>
+        <div class="manual-result-grade">${esc(s.grade)}</div>
       </div>
       <div class="manual-check-box ${already ? 'checked' : ''}">✓</div>
     </div>`;

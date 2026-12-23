@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { query, collection, orderBy, where, serverTimestamp, addDoc, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { deaconIdOfName, deaconNameOf } from '@/core/servants-index';
 import { state } from '@/core/state';
@@ -223,19 +224,19 @@ window.renderStudentsList = () => {
     return;
   }
   cont.innerHTML = list.map(s =>
-    `<div class="stu-card${hasBadData(s) ? ' bad-data' : ''}"${selectMode ? ` onclick="toggleSel('${s.id}')" style="cursor:pointer"` : ''}>
-      ${selectMode ? `<input type="checkbox" data-sid="${s.id}" ${selectedIds.has(s.id) ? 'checked' : ''} style="width:22px;height:22px;flex-shrink:0;pointer-events:none">` : ''}
+    `<div class="stu-card${hasBadData(s) ? ' bad-data' : ''}"${selectMode ? ` onclick="toggleSel('${jsArg(s.id)}')" style="cursor:pointer"` : ''}>
+      ${selectMode ? `<input type="checkbox" data-sid="${esc(s.id)}" ${selectedIds.has(s.id) ? 'checked' : ''} style="width:22px;height:22px;flex-shrink:0;pointer-events:none">` : ''}
       ${avatarBox(s, 64)}
       <div class="stu-info">
-        <div class="stu-name">${s.name}</div>
+        <div class="stu-name">${esc(s.name)}</div>
         ${hasBadData(s) ? `<div class="bad-tag">🚩 ${badLabelsOf(s).join('، ')}</div>` : ''}
-        <div class="stu-grade">${deaconNameOf(s) || 'بدون خادم'}</div>
-        <div style="font-size:12px;color:var(--accent);margin-top:4px;font-weight:700">✅ حضر ${shownAttendanceCount(s)} مرة</div>
+        <div class="stu-grade">${esc(deaconNameOf(s) || 'بدون خادم')}</div>
+        <div style="font-size:12px;color:var(--accent);margin-top:4px;font-weight:700">✅ حضر ${Number(shownAttendanceCount(s)) || 0} مرة</div>
       </div>
       ${selectMode ? '' : `<div class="stu-actions">
-        <button class="action-btn" onclick="openProfile('${s.id}')">👤 ملف</button>
-        <button class="action-btn green" onclick="printOneCard('${s.id}')">🪪 كارت</button>
-        <button class="action-btn red" onclick="deleteStudent('${s.id}','${s.name}')">🗑 حذف</button>
+        <button class="action-btn" onclick="openProfile('${jsArg(s.id)}')">👤 ملف</button>
+        <button class="action-btn green" onclick="printOneCard('${jsArg(s.id)}')">🪪 كارت</button>
+        <button class="action-btn red" onclick="deleteStudent('${jsArg(s.id)}','${jsArg(s.name)}')">🗑 حذف</button>
       </div>`}
     </div>`
   ).join('');

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { query, collection, orderBy, limit, startAfter, where, getDocs, deleteDoc, doc, Timestamp } from 'firebase/firestore';
 import { countReads } from '@/core/firestore-helpers';
 import { state } from '@/core/state';
@@ -133,13 +134,13 @@ function render() {
   list.innerHTML = feed.items.map(a => `
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:8px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div style="font-size:14px;font-weight:700">🙏 ${displayName(a.name)}</div>
+          <div style="font-size:14px;font-weight:700">🙏 ${esc(displayName(a.name))}</div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-            <div style="font-size:11px;color:var(--text-dim);white-space:nowrap">${fullDateTime(a.timestamp)}</div>
-            <button onclick="deleteActivity('${a.id}')" style="background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.25);border-radius:8px;color:var(--danger);font-size:12px;padding:4px 8px;cursor:pointer">🗑</button>
+            <div style="font-size:11px;color:var(--text-dim);white-space:nowrap">${esc(fullDateTime(a.timestamp))}</div>
+            <button onclick="deleteActivity('${jsArg(a.id)}')" style="background:rgba(231,76,60,0.1);border:1px solid rgba(231,76,60,0.25);border-radius:8px;color:var(--danger);font-size:12px;padding:4px 8px;cursor:pointer">🗑</button>
           </div>
         </div>
-        <div style="font-size:13px;color:var(--text-dim);margin-top:4px">${a.action}${a.details ? ' — ' + a.details : ''}</div>
+        <div style="font-size:13px;color:var(--text-dim);margin-top:4px">${esc(a.action)}${a.details ? ' — ' + esc(a.details) : ''}</div>
       </div>`).join('');
   if (feed.loading) bottom.innerHTML = '<div class="spinner" style="margin:0 auto 6px"></div>جاري التحميل…';
   else if (feed.error === 'index') bottom.textContent = '⚠️ الفلتر ده محتاج index في Firestore — شغّل: firebase deploy --only firestore:indexes';
@@ -154,7 +155,7 @@ export function initOnlineTab() {
   const sel = document.getElementById('online-deacon-filter');
   const cur = sel.value;
   sel.innerHTML = '<option value="">كل الخدام</option>' +
-    DEACONS.filter(d => !isExcludedName(d)).map(d => `<option value="${d}"${cur === d ? ' selected' : ''}>${d}</option>`).join('');
+    DEACONS.filter(d => !isExcludedName(d)).map(d => `<option value="${esc(d)}"${cur === d ? ' selected' : ''}>${esc(d)}</option>`).join('');
   const typeSel = document.getElementById('activity-type');
   if (typeSel.options.length <= 1) {
     typeSel.innerHTML = '<option value="">كل الأنواع</option>' + ACTIVITY_TYPES.map(t => `<option value="${t}">${t}</option>`).join('');

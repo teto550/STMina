@@ -1,6 +1,5 @@
 # Firestore rules: run the rules tests (emulator, no real data) and, when they pass on main, publish the rules to Firebase.
-# Publishing needs ONE repository secret, FIREBASE_SERVICE_ACCOUNT: the JSON key of a service account that has only the
-# "Firebase Rules Admin" role (see docs/SECURITY-SECTIONS.md). Without the secret the tests still run and the publish step is skipped.
+# Publishing needs no secret: GitHub signs in to Google as `rules-publisher` (role "Firebase Rules Admin" only); see tools/publish-rules.mjs.
 name: Firestore rules
 
 on:
@@ -9,12 +8,18 @@ on:
     paths:
       - firestore.rules
       - tools/rules-tests/**
+      - tools/publish-rules.mjs
       - .github/workflows/firestore-rules.yml
   pull_request:
     paths:
       - firestore.rules
       - tools/rules-tests/**
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Publish even if the live rules were edited outside this repository'
+        type: boolean
+        default: false
 
 concurrency:
   group: firestore-rules
@@ -40,20 +45,31 @@ jobs:
       - name: Rules tests (emulator)
         run: npm run test:rules
 
-      - name: Check for the deploy key
-        id: key
-        env:
-          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -n "$KEY" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=Rules not published::Add the FIREBASE_SERVICE_ACCOUNT secret to publish the rules from here."
-          fi
-      - name: Sign in to Google Cloud
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
+  # ينشر القواعد على Firebase بعد نجاح الاختبارات، من main بس. من غير أي مفتاح متخزن (شوف tools/publish-rules.mjs).
+  publish:
+    needs: rules
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # بنقارن القواعد الشغّالة بنسخ الملف القديمة قبل ما ننشر
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: auth
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-      - name: Publish the rules to Firebase
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
-        run: npx firebase deploy --only firestore:rules --project attends-39e5b --non-interactive
+          workload_identity_provider: projects/976453525685/locations/global/workloadIdentityPools/github/providers/github
+          service_account: rules-publisher@attends-39e5b.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+      - run: node tools/publish-rules.mjs
+        env:
+          PROJECT: attends-39e5b
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          FORCE: ${{ inputs.force }}

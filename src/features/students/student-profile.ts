@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { doc, updateDoc } from 'firebase/firestore';
 import { deaconNameOf } from '@/core/servants-index';
 import { state } from '@/core/state';
@@ -32,8 +33,8 @@ window.openProfile = (id) => {
   const starCount = s.starCount || 0;
   document.getElementById('prof-stars').innerHTML = Array.from({ length: 6 }, (_, i) => i < starCount ? '⭐' : '☆').join('');
   document.getElementById('prof-stars-actions').innerHTML = state.currentUserRole ? `
-    <button onclick="changeStar('${id}',-1)" style="background:rgba(231,76,60,0.12);border:1px solid rgba(231,76,60,0.3);border-radius:8px;color:var(--danger);font-size:16px;font-weight:700;width:32px;height:32px;cursor:pointer">−</button>
-    <button onclick="changeStar('${id}',1)" style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);border-radius:8px;color:var(--success);font-size:16px;font-weight:700;width:32px;height:32px;cursor:pointer">+</button>
+    <button onclick="changeStar('${jsArg(id)}',-1)" style="background:rgba(231,76,60,0.12);border:1px solid rgba(231,76,60,0.3);border-radius:8px;color:var(--danger);font-size:16px;font-weight:700;width:32px;height:32px;cursor:pointer">−</button>
+    <button onclick="changeStar('${jsArg(id)}',1)" style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);border-radius:8px;color:var(--success);font-size:16px;font-weight:700;width:32px;height:32px;cursor:pointer">+</button>
   ` : '';
 
   // Attendance of THIS student only: one small query, instead of loading the whole attendance history for a profile.
@@ -65,14 +66,14 @@ window.openProfile = (id) => {
   ];
   // ===== العنوان + موقع GPS =====
   const hasGeo  = s.geoLat != null && s.geoLng != null;
-  const mapsUrl = hasGeo ? `https://www.google.com/maps/dir/?api=1&destination=${s.geoLat},${s.geoLng}` : '';
+  const mapsUrl = hasGeo ? `https://www.google.com/maps/dir/?api=1&destination=${Number(s.geoLat)},${Number(s.geoLng)}` : '';
   const addrTxt = String(s.address || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let geoRowHtml = '';
   if (addrTxt || hasGeo || state.currentUserRole) {
     const geoMeta = hasGeo
       ? ['موقع GPS محفوظ',
          s.geoAt  ? new Date(s.geoAt).toLocaleDateString('ar-EG', { day:'numeric', month:'short', year:'numeric' }) : '',
-         s.geoAcc ? `دقة ~${s.geoAcc} م` : ''].filter(Boolean).join(' · ')
+         s.geoAcc ? `دقة ~${Number(s.geoAcc) || 0} م` : ''].filter(Boolean).join(' · ')
       : '';
     geoRowHtml = `<div class="prof-row" style="flex-wrap:wrap">
       <div class="prof-icon">📍</div>
@@ -85,15 +86,15 @@ window.openProfile = (id) => {
       </div>
       ${hasGeo ? `<a href="${mapsUrl}" target="_blank" rel="noopener" style="background:rgba(var(--accent-rgb),0.12);border:1px solid rgba(var(--accent-rgb),0.3);border-radius:10px;color:var(--accent);padding:8px 14px;font-size:13px;font-weight:700;text-decoration:none">🧭 وصّلني</a>` : ''}
       ${state.currentUserRole ? `<div style="width:100%;display:flex;gap:8px;margin-top:8px">
-        <button id="prof-geo-btn" class="action-btn green" style="flex:1;padding:10px;font-size:13px" onclick="captureStudentLocation('${id}')">${hasGeo ? '🔄 تحديث الموقع' : '📍 تحديد العنوان بالـ GPS'}</button>
-        ${hasGeo ? `<button class="action-btn red" style="padding:10px 14px;font-size:13px" onclick="clearStudentLocation('${id}')">🗑</button>` : ''}
+        <button id="prof-geo-btn" class="action-btn green" style="flex:1;padding:10px;font-size:13px" onclick="captureStudentLocation('${jsArg(id)}')">${hasGeo ? '🔄 تحديث الموقع' : '📍 تحديد العنوان بالـ GPS'}</button>
+        ${hasGeo ? `<button class="action-btn red" style="padding:10px 14px;font-size:13px" onclick="clearStudentLocation('${jsArg(id)}')">🗑</button>` : ''}
       </div>` : ''}
     </div>`;
   }
   // ===== ID (لكل الخدام) + الباسورد (أدمن/مسؤول المرحلة بس) =====
   const idRowHtml = s.kidId ? `<div class="prof-row"><div class="prof-icon">🆔</div><div style="flex:1;min-width:0"><div class="prof-key">ID</div><div class="prof-val" dir="ltr" style="text-align:right;user-select:all">${credsEsc(s.kidId)}</div></div></div>` : '';
   // لينك الصورة اللي اتثبّت من الشيت: بيتفتح جوه البرنامج بس، ومفيش زرار تعديل
-  const photoLinkRowHtml = s.photoLink ? `<div class="prof-row"><div class="prof-icon">📷</div><div style="flex:1;min-width:0"><div class="prof-key">لينك الصورة (ثابت)</div><a href="#" class="prof-val" dir="ltr" style="text-align:right;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent)" onclick="openStudentPhotoLink('${credsEsc(id)}');return false">${credsEsc(String(s.photoLink).length > 48 ? String(s.photoLink).slice(0, 45) + '…' : s.photoLink)}</a></div></div>` : '';
+  const photoLinkRowHtml = s.photoLink ? `<div class="prof-row"><div class="prof-icon">📷</div><div style="flex:1;min-width:0"><div class="prof-key">لينك الصورة (ثابت)</div><a href="#" class="prof-val" dir="ltr" style="text-align:right;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent)" onclick="openStudentPhotoLink('${jsArg(id)}');return false">${credsEsc(String(s.photoLink).length > 48 ? String(s.photoLink).slice(0, 45) + '…' : s.photoLink)}</a></div></div>` : '';
   const showPw = !!s.kidId && canSeeStudentPassword(s);
   const pwRowHtml = showPw ? `<div class="prof-row"><div class="prof-icon">🔑</div><div style="flex:1;min-width:0"><div class="prof-key">الباسورد <span style="font-size:10px;color:var(--warning)">(للأدمن ومسؤول المرحلة بس)</span></div><div id="prof-pw-val" class="prof-val" style="color:var(--text-dim);font-weight:400">…</div></div><div id="prof-pw-actions" style="display:flex;gap:6px"></div></div>` : '';
   // بيانات خاطئة: الخانات الغلط بتتلوّن بالأحمر (الاسم فوق، والباقي صفوف)
@@ -123,11 +124,11 @@ window.openProfile = (id) => {
       <div style="flex:1">
         <div class="prof-key">${f.key}</div>
         ${f.phone && f.val
-          ? `<a href="tel:${f.val}" class="prof-val phone-link">${f.val}</a>`
-          : `<div class="prof-val">${f.val || '—'}</div>`
+          ? `<a href="tel:${esc(f.val)}" class="prof-val phone-link">${esc(f.val)}</a>`
+          : `<div class="prof-val">${esc(f.val) || '—'}</div>`
         }
       </div>
-      ${f.phone && f.val ? `<a href="tel:${f.val}" style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);border-radius:10px;color:var(--success);padding:8px 14px;font-size:13px;font-weight:700;text-decoration:none">📲 اتصل</a>` : ''}
+      ${f.phone && f.val ? `<a href="tel:${esc(f.val)}" style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);border-radius:10px;color:var(--success);padding:8px 14px;font-size:13px;font-weight:700;text-decoration:none">📲 اتصل</a>` : ''}
     </div>`)
     .join('') || '<div style="color:var(--text-dim);text-align:center;padding:20px">لا توجد بيانات إضافية</div>';
 
@@ -172,7 +173,7 @@ function renderProfAttendance(t) {
   }
   const chips = t.dates.map(d => `<span class="prof-att-chip">✅ ${escHtml(attendanceDayLabel(d, { withYear: true }))}</span>`);
   if (t.carry) {
-    chips.push(`<div class="prof-att-dim" style="width:100%">${t.dates.length ? '+ ' : '✅ '}حضر ${t.carry} مرة قبل آخر ترقية سنة (التواريخ دي اتشالت، بس العدد محفوظ)</div>`);
+    chips.push(`<div class="prof-att-dim" style="width:100%">${t.dates.length ? '+ ' : '✅ '}حضر ${Number(t.carry) || 0} مرة قبل آخر ترقية سنة (التواريخ دي اتشالت، بس العدد محفوظ)</div>`);
   }
   document.getElementById('prof-attend-dates').innerHTML = chips.join('')
     || '<div class="prof-att-dim">لم يحضر بعد</div>';

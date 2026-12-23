@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc } from '@/core/html';
 import { collection, query, where } from 'firebase/firestore';
 import { state } from '@/core/state';
 import { getDocsTtl } from '@/core/firestore-helpers';
@@ -63,13 +64,13 @@ function refreshDeaconDropdowns() {
   if (newDn) {
     const cur = newDn.value;
     newDn.innerHTML = `<option value="">اختر خادم الافتقاد</option>` +
-      DEACONS.map(d => `<option${cur===d?' selected':''}>${d}</option>`).join('');
+      DEACONS.map(d => `<option${cur===d?' selected':''}>${esc(d)}</option>`).join('');
   }
   // Update edit-deacon select
   const editDn = document.getElementById('edit-deacon');
   if (editDn) {
     const cur2 = editDn.value;
     editDn.innerHTML = `<option value="">اختر خادم الافتقاد</option>` +
-      DEACONS.map(d => `<option${cur2===d?' selected':''}>${d}</option>`).join('');
+      DEACONS.map(d => `<option${cur2===d?' selected':''}>${esc(d)}</option>`).join('');
   }
 }

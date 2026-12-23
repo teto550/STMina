@@ -89,7 +89,11 @@ service cloud.firestore {
         && request.resource.data.email  == request.auth.token.email
         && !('isLead' in request.resource.data)
         && !('isPhaseLead' in request.resource.data)
-        && !('phaseGrades' in request.resource.data);
+        && !('phaseGrades' in request.resource.data)
+        // 2026-12-24: only the fields the sign-up form writes. Before, a new account could carry its own `deaconId` or `access`, and approving
+        // the (ordinary looking) request turned it into that person's account, an admin included
+        && request.resource.data.keys().hasOnly(['name', 'email', 'grade', 'role', 'status', 'createdAt', 'phones', 'phone', 'address', 'dob',
+             'section', 'gender', 'graduated', 'college', 'university']);
 
       // التعديل: صاحب الحساب يعدل بياناته الشخصية بس (من غير ما يغيّر role/status/isLead
       // بنفسه)، أو الأدمن يعدل أي حاجة، أو مسؤول السنة يقبل/يرفض طلبات سنته بس
@@ -114,14 +118,14 @@ service cloud.firestore {
         // the lead of a class may approve or reject a pending request of their own class and section: only the status and the link to the
         // person (what approveJoinRequest writes for a non-admin). 2026-12-12: before, a lead could change any field of any account of their
         // class (access, isPhaseLead, phaseGrades, status of approved accounts), which let a lead give themselves or others more access
-        || (isLead() && resource.data.status == 'pending'
+        || (isLead() && resource.data.status == 'pending' && !('access' in resource.data)
             && resource.data.get('grade', null) == myDoc().get('grade', '')
             && resource.data.get('section', 'boys') == myDoc().get('section', 'boys')
             && request.resource.data.status in ['approved', 'rejected']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deaconId']))
         // whoever manages the servants of this section may approve or reject a pending request of it: only the status, and the link to
         // the person of the servants list; never the role, the access snapshot or anything else
-        || (resource.data.status == 'pending'
+        || (resource.data.status == 'pending' && !('access' in resource.data)
             && managesServantsOf(resource.data.get('section', 'boys'))
             && request.resource.data.status in ['approved', 'rejected']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deaconId']));

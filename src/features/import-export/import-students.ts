@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc } from '@/core/html';
 import { doc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { deaconIdOfName } from '@/core/servants-index';
 import { state } from '@/core/state';
@@ -85,7 +86,7 @@ window.onImportStudentsFileChange = async () => {
     const buf = await fileInput.files[0].arrayBuffer();
     importStudentsWB = XLSX.read(buf, { type: 'array', cellDates: false });
     const sheetSel = document.getElementById('import-students-sheet-select');
-    sheetSel.innerHTML = importStudentsWB.SheetNames.map(n => `<option value="${n}">${n}</option>`).join('');
+    sheetSel.innerHTML = importStudentsWB.SheetNames.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     document.getElementById('import-students-sheet-wrap').style.display = importStudentsWB.SheetNames.length > 1 ? 'block' : 'none';
     onImportStudentsSheetChange();
   } catch (e) {
@@ -108,7 +109,7 @@ function renderImportStudentsMapping() {
   if (!rows || !rows.length) { showToast('الشيت ده فاضي', 'error'); return; }
   const maxCol = Math.max(0, ...rows.slice(0, 8).map(r => (r || []).length));
   const optionsFor = (extraFirst) => [extraFirst].concat(
-    Array.from({ length: maxCol }, (_, c) => `<option value="${c}">العمود ${c + 1}: ${importColPreview(rows, c)}</option>`)
+    Array.from({ length: maxCol }, (_, c) => `<option value="${c}">العمود ${c + 1}: ${esc(importColPreview(rows, c))}</option>`)
   ).join('');
 
   const fieldsEl = document.getElementById('import-students-mapping-fields');

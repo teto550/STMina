@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { esc, jsArg } from '@/core/html';
 import { deleteDoc, doc } from 'firebase/firestore';
 import { recordBackView, backOrElse } from '@/features/shell/back-nav';
 import { isDeaconOf } from '@/core/servants-index';
@@ -53,16 +54,16 @@ window.buildDeaconChips = async function() {
       const u = DEACON_ADMIN_MAP[d];
       const isDeaconLead  = u && u.isLead;
       const isDeaconPhaseLead = u && u.isPhaseLead;
-      const phaseLabel = u && u.phaseGrades && u.phaseGrades.length ? ` 🟣 ${formatAssignedGradesLabel(u.phaseGrades)}` : '';
+      const phaseLabel = u && u.phaseGrades && u.phaseGrades.length ? ` 🟣 ${esc(formatAssignedGradesLabel(u.phaseGrades))}` : '';
       // Access is given with roles now (admin screen "المستخدمين والأدوار"); the old admin / lead / phase-lead toggles were removed.
       // Accounts that still carry the old flags keep working and show their badges here.
       let adminBtn = '';
       if (!u) adminBtn = `<span class="deacon-no-account">لسه ماسجلش حساب</span>`;
       else if (isDeaconLead || isDeaconPhaseLead) adminBtn = `<span class="deacon-no-account">${isDeaconLead ? '⭐ مسؤول السنة' : ''}${isDeaconPhaseLead ? ' 🟣 مسؤول المرحلة' : ''}</span>`;
       return `
-        <div class="deacon-row" data-deacon="${d}" onclick="setDeacon('${d}',this)">
+        <div class="deacon-row" data-deacon="${esc(d)}" onclick="setDeacon('${jsArg(d)}',this)">
           <div class="deacon-row-top">
-            <div class="deacon-row-name">${d}${isDeaconLead ? ' ⭐' : ''}${isDeaconPhaseLead ? ' 🟣' : ''}${phaseLabel}</div>
+            <div class="deacon-row-name">${esc(d)}${isDeaconLead ? ' ⭐' : ''}${isDeaconPhaseLead ? ' 🟣' : ''}${phaseLabel}</div>
             ${adminBtn}
           </div>
           <div class="deacon-row-stats">
@@ -207,7 +208,7 @@ window.isVisitedThisWeek = (s) => {
 window.openDeleteDeaconModal = () => {
   if (!DEACONS.length) { showToast('مفيش خدام لحذفهم', 'error'); return; }
   document.getElementById('delete-deacon-select').innerHTML =
-    DEACONS.map(d => `<option value="${d}">${d}</option>`).join('');
+    DEACONS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
   document.getElementById('delete-deacon-modal').style.display = 'block';
 };
 
@@ -317,12 +318,12 @@ window.renderDeaconList = () => {
     return `<div class="student-item">
       ${avatarBox(s, 42)}
       <div class="student-info">
-        <div class="student-name">${s.name}</div>
-        <div class="student-id">${line}</div>
+        <div class="student-name">${esc(s.name)}</div>
+        <div class="student-id">${esc(line)}</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
-        <button class="action-btn" onclick="openProfile('${s.id}')">👤 ملف</button>
-        <button class="action-btn" onclick="openEdit('${s.id}')">✏️ تعديل</button>
+        <button class="action-btn" onclick="openProfile('${jsArg(s.id)}')">👤 ملف</button>
+        <button class="action-btn" onclick="openEdit('${jsArg(s.id)}')">✏️ تعديل</button>
       </div>
     </div>`;
   }).join('');
