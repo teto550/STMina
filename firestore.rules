@@ -64,6 +64,21 @@ service cloud.firestore {
       );
     }
 
+    // ===== Shape of what is written (2026-12-24) =====
+    // A photo is a picture (data URL made by the app, or an https link); a name is short text. Checked only when the field CHANGES, so an old
+    // document with something else in it can still be edited.
+    function photoOk(d) {
+      return !('photo' in d) || d.photo == null || d.photo == ''
+        || (d.photo is string && d.photo.size() < 1000000 && (d.photo[0:11] == 'data:image/' || d.photo[0:8] == 'https://'));
+    }
+    function nameOk(d) {
+      return !('name' in d) || (d.name is string && d.name.size() <= 200);
+    }
+    function shapeOk() {
+      return (request.resource.data.get('photo', null) == resource.data.get('photo', null) || photoOk(request.resource.data))
+        && (request.resource.data.get('name', null) == resource.data.get('name', null) || nameOk(request.resource.data));
+    }
+
     // ===== users =====
     // كل واحد بيقرا ملفه بس، أو الأدمن يقرا الكل، أو أي معتمد يقرا حسابات المعتمدين
     // التانيين (محتاجينها لدليل الخدام)، أو مسؤول سنة يقرا طلبات "pending" بتاعة سنته
@@ -93,7 +108,8 @@ service cloud.firestore {
         // 2026-12-24: only the fields the sign-up form writes. Before, a new account could carry its own `deaconId` or `access`, and approving
         // the (ordinary looking) request turned it into that person's account, an admin included
         && request.resource.data.keys().hasOnly(['name', 'email', 'grade', 'role', 'status', 'createdAt', 'phones', 'phone', 'address', 'dob',
-             'section', 'gender', 'graduated', 'college', 'university']);
+             'section', 'gender', 'graduated', 'college', 'university'])
+        && nameOk(request.resource.data);
 
       // التعديل: صاحب الحساب يعدل بياناته الشخصية بس (من غير ما يغيّر role/status/isLead
       // بنفسه)، أو الأدمن يعدل أي حاجة، أو مسؤول السنة يقبل/يرفض طلبات سنته بس
@@ -114,7 +130,13 @@ service cloud.firestore {
             // 2026-12-12: the class and the section are set at sign-up and changed by an admin only (no screen edits them); moving
             // oneself to another class would make a lead the lead of that class
             && request.resource.data.get('grade', null)    == resource.data.get('grade', null)
-            && request.resource.data.get('section', null)  == resource.data.get('section', null))
+            && request.resource.data.get('section', null)  == resource.data.get('section', null)
+            // 2026-12-24: only the person's own details. Before, the EMAIL written on the account could be changed by its owner, and approving a
+            // request links the account to the person (and roles, admin included) who has that email. The name links by name the same way; both
+            // are changed by an admin only (no screen lets a servant edit them)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phones', 'phone', 'address', 'dob', 'graduated', 'college',
+                 'university', 'photo', 'preferences', 'lastActive', 'fcmTokens'])
+            && shapeOk())
         // the lead of a class may approve or reject a pending request of their own class and section: only the status and the link to the
         // person (what approveJoinRequest writes for a non-admin). 2026-12-12: before, a lead could change any field of any account of their
         // class (access, isPhaseLead, phaseGrades, status of approved accounts), which let a lead give themselves or others more access
@@ -166,12 +188,13 @@ service cloud.firestore {
 
       // 🆕 إنشاء مخدوم: ممنوع حد غير الأدمن يحط kidId
       allow create: if isApproved()
+        && photoOk(request.resource.data) && nameOk(request.resource.data)
         && (isAdmin() || (!('kidId' in request.resource.data) && !('photoLink' in request.resource.data)));
 
       // 🆕 تعديل: لو المخدوم عنده kidId ممنوع يتغير أو يتشال نهائيًا.
       // ولو معندوش، الأدمن بس هو اللي يضيفه (وقت رفع الشيت).
       // 🆕 photoLink (لينك الصورة من الشيت): نفس القاعدة — الأدمن بس يكتبه مرة واحدة، وبعدها ثابت لأي حد (أدمن أو خادم).
-      allow update: if isApproved() && (
+      allow update: if isApproved() && shapeOk() && (
         ('kidId' in resource.data)
           ? request.resource.data.get('kidId', null) == resource.data.kidId
           : (isAdmin() || !('kidId' in request.resource.data))

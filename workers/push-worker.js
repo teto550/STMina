@@ -114,7 +114,7 @@ function shouldNotify(user, grade) {
 
 // بيتحقق إن اللي طالب إرسال إشعار الفقرة فعلاً مسؤول عن الفصل ده (أدمن أو مسؤول سنة/مرحلة) — نفس منطق isGradeManagerOf في الموقع
 function canManageGrade(user, grade) {
-  if (!user) return false;
+  if (!user || user.status !== 'approved') return false; // حساب متوقف أو لسه مستني مايبعتش إشعارات
   if (user.role === 'admin') return true;
   if (user.isLead && user.grade === grade) return true;
   if (user.isPhaseLead) {
@@ -145,11 +145,11 @@ async function handleNewPart(request, env, cors) {
 
     let body;
     try { body = await request.json(); } catch (e) { return json({ error: 'bad body' }, 400, cors); }
-    const deaconName = String(body.deaconName || '').trim();
+    const deaconName = String(body.deaconName || '').trim().slice(0, 120);
     const grade = String(body.grade || '').trim();
-    const type = String(body.type || '').trim();
-    const title = String(body.title || '').trim();
-    const date = String(body.date || '').trim();
+    const type = String(body.type || '').trim().slice(0, 60);
+    const title = String(body.title || '').trim().slice(0, 200);
+    const date = String(body.date || '').trim().slice(0, 20);
     if (!deaconName || !grade || !type || !title) return json({ error: 'missing fields' }, 400, cors);
 
     const at = await getAccessToken(sa);
