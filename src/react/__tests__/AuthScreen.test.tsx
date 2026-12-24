@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   listeners: new Set<(user: unknown) => void>(),
   signIn: vi.fn(),
   registerServant: vi.fn(),
+  startRegistration: vi.fn(),
   signOutUser: vi.fn(),
   loadAccountDecision: vi.fn(),
   fetchRoster: vi.fn(),
@@ -20,7 +21,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/api/auth', () => ({
   subscribeAuth: (cb: (user: unknown) => void) => { h.listeners.add(cb); return () => { h.listeners.delete(cb); }; },
-  signIn: h.signIn, registerServant: h.registerServant, signOutUser: h.signOutUser,
+  signIn: h.signIn, registerServant: h.registerServant, startRegistration: h.startRegistration, signOutUser: h.signOutUser,
 }));
 vi.mock('@/api/account', () => ({ loadAccountDecision: h.loadAccountDecision }));
 vi.mock('@/api/preferences', () => ({ loadPreferences: vi.fn() }));
@@ -50,7 +51,7 @@ function setup() {
 
 beforeEach(() => {
   h.listeners.clear();
-  for (const fn of [h.signIn, h.registerServant, h.loadAccountDecision, h.enterApp, h.openCompleteProfileScreen, h.applySectionTheme, h.fetchRoster]) fn.mockReset();
+  for (const fn of [h.signIn, h.registerServant, h.startRegistration, h.loadAccountDecision, h.enterApp, h.openCompleteProfileScreen, h.applySectionTheme, h.fetchRoster]) fn.mockReset();
   h.fetchRoster.mockResolvedValue([{ name: 'يوسف', grade: 'سنة رابعة ابتدائي' }]);
   // signing out really signs out: everyone is told nobody is signed in
   h.signOutUser.mockReset();
@@ -189,24 +190,27 @@ describe('when the account cannot be read', () => {
   });
 });
 
-describe('registering a new servant', () => {
-  it('the new account is signed in for a moment: it is NOT checked as a login (it has no record yet)', async () => {
+describe('registering a new servant (two steps)', () => {
+  it('the new login is signed in from step 1 to the end of step 2: it is NOT checked as a login (it has no record yet)', async () => {
+    h.startRegistration.mockImplementation(async () => { h.listeners.forEach((fn) => fn(person)); }); // Firebase signs the new login in
     let finish: () => void = () => undefined;
     h.registerServant.mockImplementation(async () => {
-      h.listeners.forEach((fn) => fn(person)); // Firebase signs the new account in
       await new Promise<void>((resolve) => { finish = resolve; });
       h.listeners.forEach((fn) => fn(null)); // ...and the app signs it out again
     });
     sessionStorage.setItem('openRegisterTab', '1');
     const { user } = setup();
     await emitAuth(null);
+    await user.type(await screen.findByLabelText('البريد الإلكتروني *'), 'y@x.com');
+    await user.type(screen.getByLabelText('كلمة المرور *'), 'secret1');
+    expect(h.fetchRoster).not.toHaveBeenCalled(); // the servants list is read only once the login exists
+    await user.click(screen.getByRole('button', { name: /التالي/ }));
     await user.selectOptions(await screen.findByLabelText(/السنة الدراسية اللي هتخدم فيها/), 'سنة رابعة ابتدائي');
     const name = await screen.findByLabelText(/الاسم الكامل/);
     await waitFor(() => expect(name).toBeEnabled());
+    expect(h.loadAccountDecision).not.toHaveBeenCalled(); // between the two steps too
     await user.selectOptions(name, 'يوسف');
-    await user.type(screen.getByLabelText('البريد الإلكتروني *'), 'y@x.com');
     await user.type(screen.getByLabelText('رقم التليفون 1'), '010');
-    await user.type(screen.getByLabelText('كلمة المرور *'), 'secret1');
     await user.click(screen.getByRole('button', { name: /طلب تسجيل/ }));
     await screen.findByRole('button', { name: 'جاري الإرسال…' });
     expect(h.loadAccountDecision).not.toHaveBeenCalled();

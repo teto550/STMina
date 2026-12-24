@@ -86,3 +86,15 @@ are moved once with `tools/firestore/move-deacon-emails.cjs`; ORDER: publish the
 - Picking a name from the public list never makes an admin: the admin role needs the email recorded for that person (`core/access-link.ts`). The
   request card tells an admin what the approval gives before they tap.
 - Everything people write goes through `esc` / `jsArg` (`src/core/html.ts`) before it enters an HTML string of an old screen.
+
+## 2026-12-24: attendance by class, servants list behind a login
+- **`attendance`**: a day is ticked / unticked only by an admin or a servant of the kid's own class (`takesAttendanceOf` in `firestore.rules`:
+  `worksOnClass`, the lead of the class, the phase lead of the grade; the kid's class is read from `students/{studentId}`), and only in the
+  shape every screen writes: `{ studentId, date: 'YYYY-MM-DD', section: 'boys' | 'girls', timestamp: serverTimestamp() }`. No update.
+  Reading is unchanged (every approved account). Two screens changed to fit: the export's "delete this date" deletes, for a servant, only the
+  kids of the class open now (an admin the whole day); the year promotion clears the old days BEFORE moving the kids (a lead may delete only the
+  attendance of their own class). Spec: `tools/rules-tests/attendance-and-roster.mjs`. Supabase: an RLS policy on `attendance` joining `students`.
+- **`deacons`**: readable by any signed-in login only (was: the whole internet). The sign-up is two steps (`src/react/screens/auth/register/`):
+  step 1 makes the login (email + password, `startRegistration`), step 2 reads the list, picks the class and the name and writes the pending
+  account (`registerServant`, which uses the signed-in login). A login left between the steps gets the "not registered" screen; signing up
+  again with the same email and password finishes it.

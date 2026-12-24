@@ -139,9 +139,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ===== deacons (قايمة أسماء الخدام المعتمدة — بتتقرا في فورم التسجيل قبل ما يعمل حساب) =====
+    // ===== deacons (قايمة أسماء الخدام المعتمدة — بتتقرا في خطوة التسجيل التانية، بعد ما الخادم الجديد يعمل الـ login بتاعه) =====
     match /deacons/{docId} {
-      allow read: if true;              // لازم عشان تظهر في قايمة "الاسم الكامل" وقت التسجيل
+      // 2026-12-24: any signed-in login, not the whole internet. The sign-up is two steps now: the new servant makes the login first (email
+      // and password), and only then picks their name from this list (src/react/screens/auth/register/). Before, `if true`.
+      allow read: if isSignedIn();
       // 2026-12-12: the list is public, so it never holds an email any more: the email goes to deacon_emails (below)
       allow create, update: if isAdmin() && !('email' in request.resource.data);
       allow delete: if isAdmin();
@@ -195,8 +197,33 @@ service cloud.firestore {
     }
 
     // ===== attendance / deaconAttendance =====
+    // May the signed-in person tick / untick this kid's attendance? An admin any kid; anyone else only a kid of a class they work on (the same
+    // test as deleting a student: worksOnClass, the lead of the class, the phase lead of the grade). The kid's class is read from the kid's
+    // own file. 2026-12-24: before, any approved account could write and delete the attendance of every class of both sections.
+    function takesAttendanceOf(studentId) {
+      return isAdmin() || attendanceKidOk(get(/databases/$(database)/documents/students/$(studentId)).data);
+    }
+    function attendanceKidOk(kid) {
+      return kid.get('grade', '') != '' && (
+        worksOnClass(kid.grade, kid.get('section', 'boys'))
+        || (isLead() && myDoc().get('grade', '') == kid.grade)
+        || (isPhaseLead() && kid.grade in myDoc().get('phaseGrades', []))
+      );
+    }
+    // attendance/{autoId} = { studentId, date: 'YYYY-MM-DD', section: 'boys' | 'girls', timestamp: serverTimestamp() }: what every screen writes.
+    // Nothing edits a day once written (a mistake is removed and ticked again), so there is no update.
     match /attendance/{docId} {
-      allow read, write: if isApproved();
+      allow read: if isApproved();
+      allow create: if isApproved()
+        && request.resource.data.keys().hasAll(['studentId', 'date'])
+        && request.resource.data.keys().hasOnly(['studentId', 'date', 'section', 'timestamp'])
+        && request.resource.data.studentId is string && request.resource.data.studentId.size() > 0 && request.resource.data.studentId.size() <= 100
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.get('section', 'boys') in ['boys', 'girls']
+        && (!('timestamp' in request.resource.data) || request.resource.data.timestamp == request.time)
+        && takesAttendanceOf(request.resource.data.studentId);
+      allow update: if false;
+      allow delete: if isApproved() && (isAdmin() || takesAttendanceOf(resource.data.get('studentId', '')));
     }
     match /deaconAttendance/{docId} {
       allow read, write: if isApproved();

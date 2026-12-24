@@ -1,8 +1,8 @@
-// registerServant() (including finishing a half-made sign-up) and sendPasswordReset().
+// startRegistration() (step 1, including finishing a half-made sign-up), registerServant() (step 2) and sendPasswordReset().
 import { vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  authObject: { languageCode: null as string | null },
+  authObject: { languageCode: null as string | null, currentUser: null as { uid: string; email: string | null } | null },
   createUser: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signOut: vi.fn(async () => undefined),
@@ -30,10 +30,11 @@ vi.mock('firebase/firestore', () => ({
   serverTimestamp: () => 'TS',
 }));
 
-import { registerServant, sendPasswordReset, type RegisterInput } from '@/api/auth';
+import { registerServant, sendPasswordReset, startRegistration, type RegisterInput } from '@/api/auth';
 
 const fb = (code: string) => Object.assign(new Error(code), { code });
-const input: RegisterInput = { grade: 'سنة رابعة ابتدائي', name: 'يوسف كامل', email: 'y@x.com', phones: ['0100'], address: 'الفيوم', dob: '2003-01-10', graduated: true, college: '', university: '', password: 'secret1' };
+const input: RegisterInput = { grade: 'سنة رابعة ابتدائي', name: 'يوسف كامل', phones: ['0100'], address: 'الفيوم', dob: '2003-01-10', graduated: true, college: '', university: '' };
+const login = { email: 'y@x.com', password: 'secret1' };
 
 beforeEach(() => {
   for (const fn of [h.createUser, h.signInWithEmailAndPassword, h.signOut, h.sendPasswordResetEmail, h.getDoc, h.setDoc, h.sendAdminEmail, h.notifyManagersPush]) {
@@ -45,49 +46,62 @@ beforeEach(() => {
   h.sendAdminEmail.mockResolvedValue(undefined);
   h.notifyManagersPush.mockResolvedValue(undefined);
   h.authObject.languageCode = null;
+  h.authObject.currentUser = null;
 });
 
-describe('registerServant', () => {
-  it('a new email: makes the login, writes the pending account, tells the admin and signs out', async () => {
+describe('startRegistration (step 1)', () => {
+  it('a new email: makes the login and stays signed in (step 2 reads the servants list), writing nothing', async () => {
     h.createUser.mockResolvedValue({ user: { uid: 'new1' } });
-    await registerServant(input, 'boys');
-    expect(h.setDoc).toHaveBeenCalledWith('users/new1', expect.objectContaining({ name: 'يوسف كامل', email: 'y@x.com', role: 'deacon', status: 'pending', section: 'boys', gender: 'male' }));
-    expect(h.sendAdminEmail).toHaveBeenCalled();
-    expect(h.signOut).toHaveBeenCalledTimes(1);
-    expect(h.signInWithEmailAndPassword).not.toHaveBeenCalled();
+    await startRegistration(login);
+    expect(h.createUser).toHaveBeenCalledWith(h.authObject, 'y@x.com', 'secret1');
+    expect(h.setDoc).not.toHaveBeenCalled();
+    expect(h.signOut).not.toHaveBeenCalled();
   });
 
-  it('an email that is already a login but has NO account document (a half-made sign-up) is finished with the typed password', async () => {
+  it('an email that is already a login but has NO account document (a half-made sign-up) goes on with the typed password', async () => {
     h.createUser.mockRejectedValue(fb('auth/email-already-in-use'));
     h.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: 'old1' } });
     h.getDoc.mockResolvedValue({ exists: () => false });
-    await registerServant(input, 'boys');
+    await startRegistration(login);
     expect(h.signInWithEmailAndPassword).toHaveBeenCalledWith(h.authObject, 'y@x.com', 'secret1');
-    expect(h.setDoc).toHaveBeenCalledWith('users/old1', expect.objectContaining({ status: 'pending', role: 'deacon' }));
-    expect(h.signOut).toHaveBeenCalledTimes(1); // signed out at the end, nobody gets in before being approved
+    expect(h.signOut).not.toHaveBeenCalled();
   });
 
-  it('a login that already HAS an account document is still "already registered" (and nothing is written)', async () => {
+  it('a login that already HAS an account document is still "already registered" (and the check\'s sign-in is undone)', async () => {
     h.createUser.mockRejectedValue(fb('auth/email-already-in-use'));
     h.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: 'old1' } });
     h.getDoc.mockResolvedValue({ exists: () => true });
-    await expect(registerServant(input, 'boys')).rejects.toMatchObject({ code: 'auth/email-already-in-use' });
-    expect(h.setDoc).not.toHaveBeenCalled();
-    expect(h.signOut).toHaveBeenCalledTimes(1); // the sign-in made to check is undone
+    await expect(startRegistration(login)).rejects.toMatchObject({ code: 'auth/email-already-in-use' });
+    expect(h.signOut).toHaveBeenCalledTimes(1);
   });
 
-  it('somebody else\'s email (wrong password) is just "already registered": no account is written for them', async () => {
+  it('somebody else\'s email (wrong password) is just "already registered"', async () => {
     h.createUser.mockRejectedValue(fb('auth/email-already-in-use'));
     h.signInWithEmailAndPassword.mockRejectedValue(fb('auth/invalid-credential'));
-    await expect(registerServant(input, 'boys')).rejects.toMatchObject({ code: 'auth/email-already-in-use' });
+    await expect(startRegistration(login)).rejects.toMatchObject({ code: 'auth/email-already-in-use' });
     expect(h.getDoc).not.toHaveBeenCalled();
-    expect(h.setDoc).not.toHaveBeenCalled();
   });
 
   it('any other error is passed on as it is', async () => {
     h.createUser.mockRejectedValue(fb('auth/weak-password'));
-    await expect(registerServant(input, 'boys')).rejects.toMatchObject({ code: 'auth/weak-password' });
+    await expect(startRegistration(login)).rejects.toMatchObject({ code: 'auth/weak-password' });
     expect(h.signInWithEmailAndPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe('registerServant (step 2)', () => {
+  it('with the login of step 1: writes the pending account with the login\'s email, tells the admin and signs out', async () => {
+    h.authObject.currentUser = { uid: 'new1', email: 'y@x.com' };
+    await registerServant(input, 'boys');
+    expect(h.setDoc).toHaveBeenCalledWith('users/new1', expect.objectContaining({ name: 'يوسف كامل', email: 'y@x.com', role: 'deacon', status: 'pending', section: 'boys', gender: 'male' }));
+    expect(h.sendAdminEmail).toHaveBeenCalled();
+    expect(h.signOut).toHaveBeenCalledTimes(1);
+    expect(h.createUser).not.toHaveBeenCalled();
+  });
+
+  it('with no login signed in (step 1 is gone) nothing is written', async () => {
+    await expect(registerServant(input, 'boys')).rejects.toMatchObject({ code: 'auth/no-current-user' });
+    expect(h.setDoc).not.toHaveBeenCalled();
   });
 });
 

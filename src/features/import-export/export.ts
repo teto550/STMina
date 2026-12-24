@@ -54,13 +54,19 @@ window.toggleDate = (btn) => {
 };
 
 window.deleteDateAttendance = async (date, label) => {
-  if (!confirm(`هتحذف كل سجلات الحضور بتاريخ ${label} نهائيًا من قاعدة البيانات؟\nده مش هينفع يترجع تاني.`)) return;
+  // 2026-12-24: the Firestore rules let a servant delete only the attendance of a class they work on; an admin any. So a servant deletes the
+  // attendance of the class open now (its kids are state.allStudents), and an admin the whole day of the section, as before.
+  const isAdmin = state.currentUserRole === 'admin';
+  const mine = isAdmin ? null : new Set(state.allStudents.map(s => s.id));
+  const what = isAdmin ? 'كل سجلات الحضور' : 'سجلات حضور الفصل ده';
+  if (!confirm(`هتحذف ${what} بتاريخ ${label} نهائيًا من قاعدة البيانات؟\nده مش هينفع يترجع تاني.`)) { return; }
   const { query: q3, where: w3, getDocs: gd3, deleteDoc: dd3, doc: docRef3 } =
     await import("firebase/firestore");
   const snap = await gd3(q3(collection(db,'attendance'), w3('date','==',date)));
   const lowered = new Set(); // one day = -1 per kid, even when the kid had two documents that day
   for (const d of snap.docs) {
     if (!inCurrentSection(d.data())) { continue; } // ماتمسحش حضور القسم التاني
+    if (mine && !mine.has(d.data().studentId)) { continue; } // a servant: only the kids of the class open now
     const studentId = d.data().studentId;
     await dd3(docRef3(db,'attendance',d.id));
     if (lowered.has(studentId)) { continue; }

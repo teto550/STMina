@@ -1,8 +1,8 @@
 // Firestore rules check, run against the LOCAL emulators only (project "demo-stmina": no connection to the real project):
 //   npm run test:rules
 // Dummy servants sign up in the Auth emulator; their account documents and a few students are seeded with the emulator's "owner" bypass.
-// Checks (2026-12-12): the servants list `deacons` stays readable without signing in (the registration form lists the names), so it
-// never holds an email; the emails live in `deacon_emails/{deaconId}`, read by approved accounts and written by admins only.
+// Checks (2026-12-12): the servants list `deacons` never holds an email (2026-12-24: and it is no longer readable without signing in, see
+// attendance-and-roster.mjs); the emails live in `deacon_emails/{deaconId}`, read by approved accounts and written by admins only.
 // Prints one line per check. With EXPECT=new it exits with 1 when a check does not behave as the fixed rules should.
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
@@ -73,7 +73,7 @@ const check = async (name, shouldBeAllowed, action) => {
   results.push({ name, expected: shouldBeAllowed ? 'allowed' : 'denied', outcome, ok, detail });
 };
 
-await check('1. registration form (no login) still reads the servants list', true, () => getDocs(collection(anonDb, 'deacons')));
+await check('1. must be forbidden since 2026-12-24: someone not signed in reads the servants list', false, () => getDocs(collection(anonDb, 'deacons')));
 await check('2. must stay forbidden: no login reads an email', false, () => getDoc(doc(anonDb, 'deacon_emails', P)));
 await check('3. must stay forbidden: no login lists the emails', false, () => getDocs(collection(anonDb, 'deacon_emails')));
 await check('4. must stay forbidden: a pending account reads an email', false, () => getDoc(doc(pend.db, 'deacon_emails', P)));

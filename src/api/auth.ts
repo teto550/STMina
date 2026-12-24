@@ -9,10 +9,14 @@ import type { Section } from '@/types/access';
 import { sendAdminEmail } from './email';
 import { errorCode } from './errors';
 
+/** The second step of "new servant": everything but the login (the email is the one of the login made in the first step). */
 export interface RegisterInput {
-  grade: string; name: string; email: string; phones: string[]; address: string; dob: string;
-  graduated: boolean; college: string; university: string; password: string;
+  grade: string; name: string; phones: string[]; address: string; dob: string;
+  graduated: boolean; college: string; university: string;
 }
+
+/** The first step of "new servant": the email and password of the new login. */
+export interface RegisterLogin { email: string; password: string }
 
 /** Calls `listener` with the signed-in person (or null) now and whenever it changes. Returns the function that stops listening. */
 export function subscribeAuth(listener: (user: User | null) => void): () => void {
@@ -53,7 +57,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
  * login made in the Firebase console) is finished instead of refused: when the typed password is the login's own, the person is signed in and
  * goes on to get their pending account. An email that is a login WITH an account document, or a wrong password, is still "already registered".
  */
-async function loginForRegistration(input: RegisterInput): Promise<User> {
+async function loginForRegistration(input: RegisterLogin): Promise<User> {
   try {
     return (await createUserWithEmailAndPassword(auth, input.email, input.password)).user;
   } catch (e) {
@@ -75,20 +79,32 @@ async function loginForRegistration(input: RegisterInput): Promise<User> {
 }
 
 /**
- * "New servant": creates the login, writes the pending account the admin will approve, tells the admin (email + push; a failure
- * there must not fail the registration) and signs out again, because nobody may use the app before being approved.
+ * "New servant", step 1: makes the login and leaves the person signed in, so that step 2 can read the servants list (the Firestore rules let
+ * only a signed-in login read it, 2026-12-24) and pick their name. Nobody gets into the app with it: there is no account document yet.
+ */
+export async function startRegistration(login: RegisterLogin): Promise<void> {
+  await loginForRegistration(login);
+}
+
+/**
+ * "New servant", step 2: with the login of step 1 signed in, writes the pending account the admin will approve, tells the admin (email +
+ * push; a failure there must not fail the registration) and signs out again, because nobody may use the app before being approved.
  */
 export async function registerServant(input: RegisterInput, section: Section): Promise<void> {
-  const user = await loginForRegistration(input);
+  const user = auth.currentUser;
+  if (!user) {
+    throw Object.assign(new Error('the login of the first step is gone'), { code: 'auth/no-current-user' });
+  }
+  const email = user.email ?? ''; // the login's own email (the rules check it)
   await setDoc(doc(db, 'users', user.uid), {
-    name: input.name, email: input.email, grade: input.grade, role: 'deacon', status: 'pending', createdAt: serverTimestamp(),
+    name: input.name, email, grade: input.grade, role: 'deacon', status: 'pending', createdAt: serverTimestamp(),
     phones: input.phones, phone: input.phones[0] ?? '', address: input.address, dob: input.dob, section, gender: genderOfSection(section),
     graduated: input.graduated,
     college: input.graduated ? '' : input.college,
     university: input.graduated ? '' : input.university,
   });
   await Promise.allSettled([
-    sendAdminEmail({ name: input.name, email: input.email, grade: input.grade || 'إدارة (من غير فصل)', uid: user.uid }),
+    sendAdminEmail({ name: input.name, email, grade: input.grade || 'إدارة (من غير فصل)', uid: user.uid }),
     notifyManagersPush(user),
   ]);
   await signOut(auth);

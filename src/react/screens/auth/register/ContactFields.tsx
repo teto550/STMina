@@ -5,12 +5,11 @@ import { PhoneListField } from '@/react/components/phone-list-field';
 import { Field } from '@/react/components/ui/field';
 import type { RegisterValues } from '@/schemas/auth';
 
-/** Email, phone numbers, address and birth date. */
+/** Phone numbers, address and birth date (the email is the login's, typed in step 1). */
 export const ContactFields: FC = () => {
   const { control, register, formState: { errors } } = useFormContext<RegisterValues>();
   return (
     <>
-      <TextField name="email" label="البريد الإلكتروني *" type="email" dir="ltr" placeholder="example@gmail.com" autoComplete="email" />
       <Field label="رقم التليفون *" error={errors.phones?.message ?? errors.phones?.root?.message}>
         <PhoneListField control={control} register={register} />
       </Field>

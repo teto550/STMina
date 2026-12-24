@@ -51,6 +51,22 @@ window.promoteGradeYear = async () => {
   const affected = state.allStudents.filter(s => s.grade === oldGrade);
   if (!confirm(`هيتم نقل ${affected.length} مخدوم من "${oldGrade}" لـ "${newGrade}" (هيندمجوا مع مخدومين "${newGrade}" الحاليين). الإجراء ده هيتطبق على كل مخدومين السنة دي. متأكد؟`)) return;
 
+  // 2026-12-24: the old days are cleared FIRST, while the kids are still in their old class: the Firestore rules let a lead / phase lead delete
+  // only the attendance of a class they work on, and after the move the kids are in the next class. (Before, this ran after the move.)
+  // The number of times stays: the total so far -> attendanceCarry (and the count shown in the lists).
+  let purged = 0;
+  try {
+    const res = await purgeAttendanceForStudents(affected.map(s => s.id));
+    purged = res.deletedCount;
+    const carries = affected.map(s => ({ studentId: s.id, carry: attendanceTotal(s, (res.datesOf[s.id] || []).filter(Boolean)).total }));
+    await saveAttendanceCarries(carries);
+    carries.forEach((c, i) => { Object.assign(affected[i], { attendanceCarry: c.carry, attendanceCount: c.carry }); }); // a retry starts from what is saved
+  } catch (e) {
+    console.error(e);
+    showToast('حصل خطأ أثناء تنظيف الحضور القديم، فالترقية متعملتش. حاول تاني أو كلّم الأدمن', 'error');
+    return;
+  }
+
   try {
     const batch = writeBatch(db);
     affected.forEach(s => batch.update(doc(db, 'students', s.id), { grade: newGrade }));
@@ -68,20 +84,9 @@ window.promoteGradeYear = async () => {
     showToast(`✅ اتنقل ${affected.length} مخدوم من "${oldGrade}" لـ "${newGrade}"`, 'success');
     logActivity('ترقية سنة دراسية', `${oldGrade} → ${newGrade} (${affected.length} مخدوم)`);
 
-    // شيل كل تواريخ الحضور القديمة الخاصة بالمخدومين اللي اتنقلوا دلوقتي — عدد مرات
-    // الحضور بتاعهم (attendanceCount) بيفضل محفوظ في ملفهم زي ما هو، بس التواريخ التفصيلية بتتشال
+    // كل تواريخ الحضور القديمة اتشالت فوق قبل النقل — عدد مرات الحضور بيفضل محفوظ في ملفهم،
     // عشان كل سنة دراسية تبدأ حضورها من الصفر بعد الترقية (سنة تالتة غير رابعة غير خامسة غير سادسة)
-    try {
-      const { deletedCount: purged, datesOf } = await purgeAttendanceForStudents(affected.map(s => s.id));
-      // the days are gone, the number stays: total so far -> attendanceCarry (and the count shown in the lists)
-      await saveAttendanceCarries(affected.map(s => ({ studentId: s.id, carry: attendanceTotal(s, (datesOf[s.id] || []).filter(Boolean)).total })));
-      updateStats();
-      renderTodayList();
-      if (purged > 0) showToast(`🧹 اتشال ${purged} سجل حضور قديم من السنة اللي فاتت`, 'success');
-    } catch (e) {
-      console.error(e);
-      showToast('الترقية تمت، بس حصل خطأ أثناء تنظيف الحضور القديم — حاول تاني أو كلّم الأدمن', 'error');
-    }
+    if (purged > 0) { showToast(`🧹 اتشال ${purged} سجل حضور قديم من السنة اللي فاتت`, 'success'); }
   } catch (e) {
     console.error(e);
     showToast('حصل خطأ أثناء الترقية، حاول تاني', 'error');
