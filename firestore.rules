@@ -161,10 +161,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ===== deacons (قايمة أسماء الخدام المعتمدة — بتتقرا في فورم التسجيل قبل ما يعمل حساب) =====
+    // ===== deacons (قايمة أسماء الخدام المعتمدة — بتتقرا في خطوة التسجيل التانية، بعد ما الخادم الجديد يعمل الـ login بتاعه) =====
     match /deacons/{docId} {
-      allow read: if true;              // لازم عشان تظهر في قايمة "الاسم الكامل" وقت التسجيل
-      // 2026-12-12: the list is public, so it never holds an email any more: the email goes to deacon_emails (below)
+      // 2026-12-24: any signed-in login, not the whole internet. The sign-up is two steps now: the new servant makes the login first (email
+      // and password), and only then picks their name from this list (src/react/screens/auth/register/). Before, `if true`.
+      allow read: if isSignedIn();
+      // 2026-12-12: every login reads this list, so it never holds an email any more: the email goes to deacon_emails (below)
       allow create, update: if isAdmin() && !('email' in request.resource.data);
       allow delete: if isAdmin();
     }

@@ -86,3 +86,10 @@ are moved once with `tools/firestore/move-deacon-emails.cjs`; ORDER: publish the
 - Picking a name from the public list never makes an admin: the admin role needs the email recorded for that person (`core/access-link.ts`). The
   request card tells an admin what the approval gives before they tap.
 - Everything people write goes through `esc` / `jsArg` (`src/core/html.ts`) before it enters an HTML string of an old screen.
+
+## 2026-12-24: servants list behind a login, page protections
+- **`deacons`** (the servants list): any signed-in login reads it, no longer the whole internet. The sign-up has two steps for that: the login first
+  (`startRegistration`), then the name from the list and the rest (`registerServant`). Test: `tools/rules-tests/deacon-emails.mjs`, check 1.
+- **`index.html`**: a full Content-Security-Policy (default, connect, frame, image...; a new outside address must be added there), a referrer policy,
+  and a script that shows nothing inside another site's frame. GitHub Pages cannot send response headers, so outside scanners still report
+  `X-Frame-Options`, `X-Content-Type-Options` and `Permissions-Policy` as missing.

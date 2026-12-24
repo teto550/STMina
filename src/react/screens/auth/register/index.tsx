@@ -1,45 +1,43 @@
 import type { FC } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { FormProvider, useForm } from 'react-hook-form';
-import { When } from 'react-if';
-import { registerErrorMessage } from '@/api/errors';
+import { Case, Switch, When } from 'react-if';
 import { SECTION } from '@/core/section';
-import { PasswordField } from '@/react/components/form/PasswordField';
 import { Alert } from '@/react/components/ui/alert';
-import { Button } from '@/react/components/ui/button';
-import { useRegister } from '@/react/hooks/useAuth';
-import { emptyRegister, registerSchema, type RegisterValues } from '@/schemas/auth';
+import { useRegister, useRegistrationOpen } from '@/react/hooks/useAuth';
 import type { Section } from '@/types/access';
-import { ClassAndNameFields } from './ClassAndNameFields';
-import { ContactFields } from './ContactFields';
-import { GenderField } from './GenderField';
-import { StudyFields } from './StudyFields';
-import { toRegisterInput } from './to-input';
+import { DetailsStepForm } from './DetailsStepForm';
+import { LoginStepForm } from './LoginStepForm';
 
-/** "New servant": the form, its validation (registerSchema) and the request (useRegister), made of small field groups. */
+/** The two steps of "new servant". */
+enum RegisterStep {
+  /** the gender, the email and the password: makes the login */
+  Login = 'login',
+  /** with that login signed in: the class, the name from the servants list and the details */
+  Details = 'details',
+}
+
+/**
+ * "New servant", in two steps (2026-12-24): the servants list is no longer readable by anyone on the internet, only by a signed-in login,
+ * so the login is made first and the name is picked after. Each step is its own form (its own validation and request).
+ */
 export const RegisterForm: FC = () => {
   const register = useRegister(SECTION as Section);
-  const form = useForm<RegisterValues>({ resolver: zodResolver(registerSchema), defaultValues: emptyRegister });
-  const submit = form.handleSubmit((values) => register.mutate(toRegisterInput(values), { onSuccess: () => form.reset(emptyRegister) }));
+  const step = useRegistrationOpen() ? RegisterStep.Details : RegisterStep.Login;
 
   return (
-    <FormProvider {...form}>
-      <form className="tw:flex tw:flex-col tw:gap-4" onSubmit={submit} noValidate>
-        <GenderField />
-        <ClassAndNameFields />
-        <ContactFields />
-        <StudyFields />
-        <PasswordField name="password" label="كلمة المرور *" placeholder="6 أحرف على الأقل" autoComplete="new-password" />
-        <Button type="submit" size="lg" className="tw:w-full" loading={register.isPending}>{register.isPending ? 'جاري الإرسال…' : '📨 طلب تسجيل'}</Button>
-        <When condition={register.isError}>
-          <Alert onDismiss={register.reset}>{registerErrorMessage(register.error)}</Alert>
-        </When>
-        <When condition={register.isSuccess}>
-          <Alert tone="success" onDismiss={register.reset}>
-            تم إرسال طلبك للأدمن<br /><span className="tw:text-xs tw:text-dim">انتظر موافقة الأدمن عشان تقدر تدخل</span>
-          </Alert>
-        </When>
-      </form>
-    </FormProvider>
+    <div className="tw:flex tw:flex-col tw:gap-4">
+      <Switch>
+        <Case condition={step === RegisterStep.Login}>
+          <LoginStepForm />
+        </Case>
+        <Case condition={step === RegisterStep.Details}>
+          <DetailsStepForm register={register} />
+        </Case>
+      </Switch>
+      <When condition={step === RegisterStep.Login && register.isSuccess}>
+        <Alert tone="success" onDismiss={register.reset}>
+          تم إرسال طلبك للأدمن<br /><span className="tw:text-xs tw:text-dim">انتظر موافقة الأدمن عشان تقدر تدخل</span>
+        </Alert>
+      </When>
+    </div>
   );
 };

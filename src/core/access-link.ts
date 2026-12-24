@@ -76,7 +76,7 @@ export async function findApprovalPatch(user: LinkUser): Promise<Record<string, 
   }
   const roles = (await Promise.all((person.roleIds ?? []).map((id) => getDoc(doc(db, 'roles', id)))))
     .filter((s) => s.exists()).map((s) => ({ admin: s.data()?.admin === true, cells: (s.data()?.cells ?? []) as Cell[], servants: ((s.data()?.servants ?? []) as string[]).filter((g): g is Gender => g === 'male' || g === 'female') }));
-  // The list of names is public and the sign-up form lets anyone pick one, so a name alone never makes an admin: that needs the email the admin
+  // Every new login reads the list of names and the sign-up form lets anyone pick one, so a name alone never makes an admin: that needs the email the admin
   // recorded for the person (or an admin who gives the role by hand in "المستخدمين والأدوار")
   const sameEmail = !!person.email && clean(person.email) === clean(user.email);
   return approvalPatch(person, sameEmail ? roles : roles.filter((r) => !r.admin));
