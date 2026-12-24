@@ -58,11 +58,16 @@ await check('0a. must stay forbidden: sign up with the person link of someone el
 await check('0b. must stay forbidden: sign up with ready-made access', false, () => setDoc(ref, { ...registration, access: { admin: false, cells: ['male:4'], sections: ['boys'], servants: ['male'] } }));
 await check('0c. must stay forbidden: sign up with a field the form does not write', false, () => setDoc(ref, { ...registration, pushNotifiedAt: 1 }));
 await check('1. sign-up writes the account document (create)', true, () => setDoc(ref, registration));
+await check('1b. must stay forbidden: change the email of my request to someone else\'s', false, () => updateDoc(ref, { email: 'admin@example.test' }));
+await check('1c. must stay forbidden: change the name of my request', false, () => updateDoc(ref, { name: 'Another Person' }));
 await adminPatch({ status: 'approved' }); // the admin approves the request
 await check('2. "complete your data" page: phones, address, dob, study (setDoc merge)', true, () =>
   setDoc(ref, { phones: ['01000000000'], phone: '01000000000', address: 'Fayoum', dob: '2000-01-01', graduated: false, college: 'Eng', university: 'Cairo' }, { merge: true }));
 await check('3. settings: save a preference (updateDoc preferences)', true, () => updateDoc(ref, { preferences: { cropPhotos: true, focusSearchAfterMark: true } }));
 await check('4. own photo (updateDoc photo)', true, () => updateDoc(ref, { photo: 'data:image/jpeg;base64,AAAA' }));
+await check('4b. push token of this phone and last active', true, () => updateDoc(ref, { fcmTokens: ['t1'], lastActive: new Date() }));
+await check('4c. must stay forbidden: a photo that is not a picture', false, () => updateDoc(ref, { photo: 'javascript:alert(1)' }));
+await check('4d. must stay forbidden: change my email after approval', false, () => updateDoc(ref, { email: 'admin@example.test' }));
 await check('5. must stay forbidden: make myself a lead (isLead: true)', false, () => updateDoc(ref, { isLead: true }));
 await check('6. must stay forbidden: make myself admin (role)', false, () => updateDoc(ref, { role: 'admin' }));
 await check('7. must stay forbidden: change my own status', false, () => updateDoc(ref, { status: 'rejected' }));
