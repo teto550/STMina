@@ -6,6 +6,12 @@ project. They talk to the Firebase MCP server through `npx firebase-tools@latest
 - `analyze.cjs` – read-only structure report (collections, counts, fields, date ranges; no values).
 - `set-gender.cjs` – sets `gender: 'male'|'female'` on servants (`users` + `deacons`) that have none. Dry run by default;
   `--apply --limit 1` to test, then `--apply`. Only 'male' and 'female' are ever valid values.
+- `set-student-section.cjs` – (2026-12-24) adds `section: 'boys'` to every kid file (`students`) that has none. RUN IT BEFORE the 2026-12-24 rules
+  go live: they let a servant read only the kids a query names by class AND section, so a kid without the field would vanish from the servants'
+  lists (the admin still sees it). Dry run by default; `--apply --limit 1`, then `--apply`. Reads `students` twice (~1000 reads each).
+- `hash-student-passwords.cjs` – (2026-12-24) turns the kids' passwords still stored as text into the hashed form (hash + salt, PBKDF2-SHA256)
+  and removes the text. After it, nobody can read a password back: the profile only checks one the admin types. Dry run by default (counts
+  only); `--apply --limit 1`, then `--apply`. With --apply it first saves the text passwords to `backups/` (to undo); delete that file after checking.
 - `remove-word.cjs` – removes a whole word (default "مستر") from servant-name fields in all collections, trims spaces.
   Dry run by default (writes only a local backup); `--apply --limit 1` to test on one document, then `--apply`.
 - `audit-account-links.cjs` – READ-ONLY. Finds logins (Firebase Authentication) that have no `users/{uid}` document, and account documents whose uid has no login (a login that was deleted and made again gets a new uid, so its old document is orphaned). Prints names and masked emails only. `MCP_FEATURES=core,firestore,auth node tools/firestore/audit-account-links.cjs`. Reads the `users` collection once.

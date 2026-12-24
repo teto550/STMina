@@ -98,3 +98,11 @@ are moved once with `tools/firestore/move-deacon-emails.cjs`; ORDER: publish the
   step 1 makes the login (email + password, `startRegistration`), step 2 reads the list, picks the class and the name and writes the pending
   account (`registerServant`, which uses the signed-in login). A login left between the steps gets the "not registered" screen; signing up
   again with the same email and password finishes it.
+- **`students` (read)**: a kid file is read only by an admin, a manager of the servants of the kid's section, or a servant of the kid's
+  own class (`seesKid`). A list query must name the section, and for a servant of classes the class(es) too: `loadStudents` and the
+  dashboard ask `where('grade', ...) + where('section', ...)` for anyone but an admin. The rules read `kid.section` with no default, so
+  every kid file needs the field: `tools/firestore/set-student-section.cjs` adds it, and a new kid must carry it. A servant edits only a kid
+  they may see and never changes its section. Spec: `tools/rules-tests/kids-read-and-secrets.mjs`.
+- **`student_secrets`**: a new password is stored only as `{ hash, salt, algo: 'pbkdf2-sha256', iterations }` (`src/core/secret-hash.ts`); the
+  rules refuse a text `password`. Old text ones stay readable by the admin until `tools/firestore/hash-student-passwords.cjs` changes them.
+  The profile shows a hashed password as locked, with a box that checks what the admin types. Nothing logs in to STMina with these passwords.

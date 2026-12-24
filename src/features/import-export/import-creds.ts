@@ -7,10 +7,11 @@ import { inCurrentSection, SECTION } from '@/core/section';
 import { gradeNum, scopeSheetRows } from '@/core/creds-scope';
 import { logActivity } from '@/core/presence';
 import { loadStudents } from '@/features/students/students';
+import { hashSecret } from '@/core/secret-hash';
 
 // ===== رفع ID والباسورد (أدمن) — قيم بتتسجل مرة واحدة وبعد كده ثابتة =====
 // ID  → students/{id}.kidId          (ظاهر لكل الخدام)
-// الباسورد → student_secrets/{id}.password (collection منفصلة، قواعد Firestore بتحصر قراءتها في الأدمن ومسؤول المرحلة)
+// الباسورد → student_secrets/{id} متشفّر (hash + salt، مش نص)، collection منفصلة والأدمن بس يقراها
 let credsCache = null;   // { rows, students, secretIds }
 
 let credsPlan  = null;
@@ -555,9 +556,12 @@ window.commitCredsImport = async () => {
     const CHUNK = 400;
     for (let i = 0; i < plan.ops.length; i += CHUNK) {
       const batch = writeBatch(db);
-      plan.ops.slice(i, i + CHUNK).forEach(op => {
-        if (op.kind === 'id') batch.update(doc(db, 'students', op.studentId), { kidId: op.kidId });
-        else batch.set(doc(db, 'student_secrets', op.studentId), { password: op.password, createdAt: serverTimestamp() });
+      const chunk = plan.ops.slice(i, i + CHUNK);
+      // 2026-12-24: a password is stored only hashed (salt + PBKDF2), never as text: the rules refuse a plain `password` field
+      const hashed = await Promise.all(chunk.map(op => (op.kind === 'pw' ? hashSecret(op.password) : null)));
+      chunk.forEach((op, j) => {
+        if (op.kind === 'id') { batch.update(doc(db, 'students', op.studentId), { kidId: op.kidId }); }
+        else { batch.set(doc(db, 'student_secrets', op.studentId), { ...hashed[j], createdAt: serverTimestamp() }); }
       });
       await batch.commit();
       log(`   ✓ اتثبّت ${Math.min(i + CHUNK, plan.ops.length)}/${plan.ops.length}`);

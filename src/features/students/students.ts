@@ -12,6 +12,8 @@ import { renderTodayList, updateStats } from '@/features/attendance/attendance';
 import { logActivity } from '@/core/presence';
 import { avatarBox } from '@/features/students/photos';
 import { todayKey } from '@/core/utils';
+import { getUserManagedGrades } from '@/core/session';
+import { canUseServantsTab } from '@/core/servants-access';
 import { nameMatchesSearch } from '@/features/import-export/import-attendance';
 import { CredFilter, filterByCreds } from '@/core/creds-filter';
 import { fetchStudentIdsWithPassword } from '@/api/student-secrets';
@@ -26,10 +28,30 @@ export async function loadStudents({ force = false } = {}) {
   // the name sort (same order Firestore's orderBy('name') gave) is done here.
   const grade = state.activeGrade; // the class this load is for: a class switch while loading must not mix data
   const students = collection(db, 'students');
-  const snap = await getDocsTtl(grade ? query(students, where('grade', '==', grade)) : query(students, orderBy('name')), `students:${sectionTag()}:${grade || '*'}`, { force });
+  // 2026-12-24: the Firestore rules let a servant read only the kids of their own classes (an admin every kid), and a query must say which:
+  // the class AND the section. An admin keeps the old queries (they also find an old kid file that has no section yet).
+  const isAdmin = state.currentUserRole === 'admin';
+  const mine = getUserManagedGrades().slice(0, 30);
+  let q;
+  if (isAdmin) {
+    q = grade ? query(students, where('grade', '==', grade)) : query(students, orderBy('name'));
+  } else if (grade) {
+    q = query(students, where('grade', '==', grade), where('section', '==', sectionTag()));
+  } else if (canUseServantsTab()) {
+    q = query(students, where('section', '==', sectionTag())); // a manager of servants: every kid of the section
+  } else {
+    q = mine.length ? query(students, where('grade', 'in', mine), where('section', '==', sectionTag())) : null; // the servant's own classes
+  }
+  if (!q) {
+    state.allStudents = [];
+    updateStats();
+    renderStudentsList();
+    return;
+  }
+  const snap = await getDocsTtl(q, `students:${sectionTag()}:${grade || '*'}`, { force });
   if (grade !== state.activeGrade) return; // the user switched class meanwhile: the newer load owns the data
   const all  = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(inCurrentSection);
-  if (grade) all.sort((a, b) => ((a.name || '') < (b.name || '') ? -1 : (a.name || '') > (b.name || '') ? 1 : 0));
+  if (grade || !isAdmin) { all.sort((a, b) => ((a.name || '') < (b.name || '') ? -1 : (a.name || '') > (b.name || '') ? 1 : 0)); }
   state.allStudents = grade ? all.filter(s => s.grade === grade) : all;
   state.stuPwIds = null; // who has a password belongs to the list just replaced: read again if the password filter is on
   updateStats();

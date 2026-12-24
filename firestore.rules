@@ -157,8 +157,19 @@ service cloud.firestore {
     }
 
     // ===== students =====
+    // May the signed-in person see this kid's file (name, birth date, phones, address)? An admin any kid; whoever manages the servants of the
+    // kid's section (they see every kid of it, the servants dashboard); anyone else only the kids of a class they work on (worksOnClass, the
+    // lead of the class, the phase lead of the grade: attendanceKidOk below). 2026-12-24: before, any approved account read every kid of
+    // both sections. A list query must say the section (where('section', '==', ...)) and, for a servant of classes, the class too, so
+    // every kid file needs its `section` field: tools/firestore/set-student-section.cjs adds it to the old ones.
+    // NO `.get('section', default)` here or below on purpose: for a list query the rule is checked against the query's own constraints, and a
+    // default would let a query WITHOUT where('section', '==', ...) through and return the other section's kids of the same class too.
+    function seesKid(kid) {
+      return isAdmin() || managesServantsOf(kid.section) || attendanceKidOk(kid);
+    }
     match /students/{docId} {
-      allow read: if isApproved();
+      allow get: if isApproved() && (resource == null || seesKid(resource.data));
+      allow list: if isApproved() && seesKid(resource.data);
       // 2026-12-12: delete only by an admin or a servant of the student's own class (the app shows the delete button on the students of the
       // classes the servant works on); before, any approved account could delete every student of both sections
       allow delete: if isAdmin()
@@ -168,12 +179,17 @@ service cloud.firestore {
 
       // 🆕 إنشاء مخدوم: ممنوع حد غير الأدمن يحط kidId
       allow create: if isApproved()
+        && request.resource.data.get('section', '') in ['boys', 'girls']
         && (isAdmin() || (!('kidId' in request.resource.data) && !('photoLink' in request.resource.data)));
 
       // 🆕 تعديل: لو المخدوم عنده kidId ممنوع يتغير أو يتشال نهائيًا.
       // ولو معندوش، الأدمن بس هو اللي يضيفه (وقت رفع الشيت).
       // 🆕 photoLink (لينك الصورة من الشيت): نفس القاعدة — الأدمن بس يكتبه مرة واحدة، وبعدها ثابت لأي حد (أدمن أو خادم).
-      allow update: if isApproved() && (
+      // 2026-12-24: a servant edits only a kid they may see (their classes / their section as a manager of servants), and never moves the
+      // kid to the other section; an admin any kid (moving a kid to another CLASS stays possible: the edit screen does that)
+      allow update: if isApproved()
+        && (isAdmin() || (seesKid(resource.data) && request.resource.data.get('section', null) == resource.data.get('section', null)))
+        && (
         ('kidId' in resource.data)
           ? request.resource.data.get('kidId', null) == resource.data.kidId
           : (isAdmin() || !('kidId' in request.resource.data))
@@ -188,10 +204,17 @@ service cloud.firestore {
     // نفس id مستند المخدوم. الباسورد بيتسجل مرة واحدة من الأدمن ومبيتعدلش: ولا تعديل ولا حذف-وإعادة-كتابة، حتى من الأدمن.
     // بيتمسح بس مع المخدوم نفسه في نفس الدفعة (حذف المخدومين من تاب المخدومين): existsAfter بتقول إن ملف المخدوم اختفى بعد الدفعة.
     // أدمن بس يقراه (قرار الأدوار: مسؤول المرحلة مبقاش يشوف الباسوردات).
+    // 2026-12-24: a new password is stored only hashed (PBKDF2-SHA256 with its own random salt, src/core/secret-hash.ts), never as text.
+    // Old documents that still hold `password` as text are changed by tools/firestore/hash-student-passwords.cjs (run with the owner's login).
     match /student_secrets/{docId} {
       allow get: if isAdmin();
       allow list: if isAdmin();
-      allow create: if isAdmin() && request.resource.data.password is string;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['hash', 'salt', 'algo', 'iterations', 'createdAt'])
+        && request.resource.data.hash is string && request.resource.data.hash.size() == 64
+        && request.resource.data.salt is string && request.resource.data.salt.size() == 32
+        && request.resource.data.algo == 'pbkdf2-sha256'
+        && request.resource.data.iterations is int && request.resource.data.iterations >= 100000;
       allow update: if false;
       allow delete: if isAdmin() && !existsAfter(/databases/$(database)/documents/students/$(docId));
     }
@@ -203,11 +226,17 @@ service cloud.firestore {
     function takesAttendanceOf(studentId) {
       return isAdmin() || attendanceKidOk(get(/databases/$(database)/documents/students/$(studentId)).data);
     }
+    // (A servant whose roles give classes: their cells, which carry the section. An old account, a lead or a phase lead: the class by name,
+    // and only in their own section: the grade names are the same in both sections.)
     function attendanceKidOk(kid) {
-      return kid.get('grade', '') != '' && (
-        worksOnClass(kid.grade, kid.get('section', 'boys'))
-        || (isLead() && myDoc().get('grade', '') == kid.grade)
-        || (isPhaseLead() && kid.grade in myDoc().get('phaseGrades', []))
+      let section = kid.section;
+      let mySection = myDoc().get('section', 'boys') == section;
+      return kid.get('grade', '') != '' && isApproved() && (
+        ('cells' in myDoc().get('access', {})
+          ? rolesGiveClass(kid.grade, section)
+          : (mySection && myDoc().get('grade', '') == kid.grade))
+        || (mySection && isLead() && myDoc().get('grade', '') == kid.grade)
+        || (mySection && isPhaseLead() && kid.grade in myDoc().get('phaseGrades', []))
       );
     }
     // attendance/{autoId} = { studentId, date: 'YYYY-MM-DD', section: 'boys' | 'girls', timestamp: serverTimestamp() }: what every screen writes.
@@ -259,7 +288,11 @@ service cloud.firestore {
       );
       // editing a part (give it its type / servant later, change the day, the title or the reference; the admin screen also renames the servant): the
       // manager of the class (or an admin), and only these fields: never the class, the section or who created it
-      allow update: if isApproved() && (
+      // 2026-12-24: a servant edits only a kid they may see (their classes / their section as a manager of servants), and never moves the
+      // kid to the other section; an admin any kid (moving a kid to another CLASS stays possible: the edit screen does that)
+      allow update: if isApproved()
+        && (isAdmin() || (seesKid(resource.data) && request.resource.data.get('section', null) == resource.data.get('section', null)))
+        && (
         worksOnClass(resource.data.grade, resource.data.get('section', 'boys')) ||
         (isLead() && myDoc().grade == resource.data.grade) ||
         (isPhaseLead() && resource.data.grade in myDoc().get('phaseGrades', []))

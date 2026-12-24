@@ -236,9 +236,16 @@ async function loadDashStudents() {
   const managed = (state.currentUserRole === 'admin' || canUseServantsTab()) ? null : getUserManagedGrades();
   if (managed && !managed.length) return [];
   const col = collection(db, 'students');
-  const q = managed ? query(col, where('grade', 'in', managed.slice(0, 30))) : query(col, orderBy('name'));
+  // 2026-12-24: the Firestore rules let a servant read only the kids of their own classes, and a manager of servants the kids of their
+  // section: a query must say the section (and the classes). An admin keeps the old query.
+  const isAdmin = state.currentUserRole === 'admin';
+  const q = managed
+    ? query(col, where('grade', 'in', managed.slice(0, 30)), where('section', '==', sectionTag()))
+    : (isAdmin ? query(col, orderBy('name')) : query(col, where('section', '==', sectionTag())));
   const snap = await getDocsTtl(q, `students:${sectionTag()}:${managed ? 'dash:' + managed.join('|') : '*'}`);
-  return snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(inCurrentSection);
+  const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(inCurrentSection);
+  if (!isAdmin) { list.sort((a, b) => ((a.name || '') < (b.name || '') ? -1 : (a.name || '') > (b.name || '') ? 1 : 0)); }
+  return list;
 }
 
 const dashSubtitle = () => `كل الفصول · ${dashNames.length} خادم · ${dashStudents.length} مخدوم`;

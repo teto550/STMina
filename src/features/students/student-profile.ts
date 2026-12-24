@@ -13,6 +13,7 @@ import { db } from '@/core/firebase';
 import { avatarPlaceholder } from '@/features/students/photos';
 import { logActivity } from '@/core/presence';
 import { badKeysOf, badLabelsOf } from '@/core/bad-data';
+import { secretMatches } from '@/core/secret-hash';
 
 // the phone rows of the file and the "wrong data" key each one answers to
 const PHONE_BAD_KEY = { 'تليفون الأب': 'father', 'تليفون الأم': 'mother', 'تليفون المخدوم': 'student' };
@@ -196,7 +197,10 @@ async function loadStudentPassword(id) {
     const snap = await getDocFast(doc(db, 'student_secrets', id), 6000);
     if (stale()) return;
     if (!snap) { valEl().textContent = 'غير متاح دلوقتي'; return; }
-    const pw = snap.exists() ? (snap.data().password || '') : '';
+    const data = snap.exists() ? snap.data() : {};
+    // 2026-12-24: a hashed password cannot be shown, only checked: the admin types what the kid says and the app tells if it matches
+    if (typeof data.hash === 'string') { showPasswordCheck(valEl(), data); return; }
+    const pw = data.password || ''; // an old one, stored as text before tools/firestore/hash-student-passwords.cjs ran
     if (!pw) { valEl().textContent = 'غير مسجل'; return; }
     const MASK = '••••••••';
     let shown = false;
@@ -212,6 +216,28 @@ async function loadStudentPassword(id) {
     console.error(e);
     if (!stale()) valEl().textContent = 'غير متاح';
   }
+}
+
+function showPasswordCheck(v, stored) {
+  v.textContent = '🔒 مسجّل ومتشفّر';
+  const box = document.createElement('input');
+  box.type = 'text'; box.className = 'search-input'; box.placeholder = 'اكتب الباسورد اللي المخدوم بيقوله'; box.setAttribute('dir', 'ltr');
+  box.style.cssText = 'margin:6px 0 0;padding:8px 10px;font-size:13px';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'action-btn'; btn.textContent = '✔ تأكد';
+  const out = document.createElement('div'); out.style.cssText = 'font-size:12px;margin-top:4px';
+  btn.onclick = async () => {
+    const typed = box.value;
+    if (!typed) { return; }
+    btn.disabled = true;
+    try {
+      const ok = await secretMatches(typed, stored);
+      out.textContent = ok ? '✅ صح، ده الباسورد بتاعه' : '❌ مش ده الباسورد';
+      out.style.color = ok ? 'var(--success)' : 'var(--danger)';
+    } finally { btn.disabled = false; }
+  };
+  const actions = document.getElementById('prof-pw-actions');
+  actions.style.flexWrap = 'wrap';
+  actions.replaceChildren(box, btn, out);
 }
 
 // ===== STUDENT GPS LOCATION =====

@@ -101,7 +101,7 @@ await check('9. own data still editable (phones)', true, () => updateDoc(user(se
 await check('10. must stay forbidden: lead moves themselves to another class', false, () => updateDoc(user(lead, lead), { grade: G5 }));
 await check('11. must stay forbidden: servant moves themselves to the other section', false, () => updateDoc(user(serv, serv), { section: 'girls' }));
 // students
-await check('12. any approved servant still reads a student', true, () => getDoc(student(other, s1)));
+await check('12. servant of the class reads a student of it (2026-12-24: a servant of another class no longer does)', true, () => getDoc(student(serv, s1)));
 await check('13. servant of the class (old grade field) deletes a student of it', true, () => deleteDoc(student(serv, s1)));
 await check('14. servant whose roles give the class (male:4) deletes a student of it', true, () => deleteDoc(student(cells, s2)));
 await check('15. phase lead deletes a student of a class of their phase', true, () => deleteDoc(student(phase, s3)));
